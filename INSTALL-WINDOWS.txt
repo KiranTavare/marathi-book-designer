@@ -7,7 +7,7 @@ There is nothing to install. The program is one file.
 
 1. DOWNLOAD IT
 --------------
-Download Naynit Book Studio.exe from the link you were given.
+Download NaynitBookStudio.exe from the link you were given.
 
 If you build it yourself with GitHub, the file is in the Actions tab of the
 repository: open the finished run, then Artifacts, then
@@ -21,7 +21,7 @@ Size: about 60 to 90 MB. That is normal; the Marathi fonts are inside the file.
 -----------------------------
 Move the file out of Downloads and into a folder you keep, for example:
 
-    Documents\Naynit Book Studio\Naynit Book Studio.exe
+    Documents\Naynit Book Studio\NaynitBookStudio.exe
 
 You can make a desktop shortcut with Alt+F10 or the context menu key, then
 Enter, then "Create shortcut".

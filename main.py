@@ -714,7 +714,7 @@ def main() -> int:
         target = sys.argv[index + 1] if len(sys.argv) > index + 1 else "."
         return ui_check(target)
 
-    # Build check: "Naynit Book Studio.exe --selftest <folder>" makes a sample
+    # Build check: "NaynitBookStudio.exe --selftest <folder>" makes a sample
     # book and exits without opening a window. The Windows build runs this
     # before the .exe is published, so a broken build is never handed out.
     if "--selftest" in sys.argv:

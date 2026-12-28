@@ -4,7 +4,7 @@
     python -m pip install pyinstaller
     python -m PyInstaller --noconfirm naynit-book-studio.spec
 
-The result is dist/Naynit Book Studio.exe. The fonts in assets/fonts are
+The result is dist/NaynitBookStudio.exe. The fonts in assets/fonts are
 carried inside the .exe, because they are what makes Devanagari print correctly
 on a machine that has no Marathi fonts installed.
 
@@ -50,7 +50,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='Naynit Book Studio',
+    name='NaynitBookStudio',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

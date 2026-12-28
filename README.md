@@ -103,7 +103,7 @@ python main.py
 without opening a window. That is also how the Windows build checks itself:
 
 ```
-Naynit Book Studio.exe --selftest <folder>
+NaynitBookStudio.exe --selftest <folder>
 ```
 
 ---
@@ -121,7 +121,7 @@ python tools\collect_dlls.py C:\msys64\ucrt64\bin
 python -m PyInstaller --noconfirm naynit-book-studio.spec
 ```
 
-The result is `dist\Naynit Book Studio.exe`, one file, around 60-90 MB.
+The result is `dist\NaynitBookStudio.exe`, one file, around 60-90 MB.
 `collect_dlls.py` is the step that makes it self-contained: it copies the
 Pango DLLs, and everything those DLLs need, into `dlls/`, and the spec puts
 them inside the .exe. Without it the .exe would start and then fail the first

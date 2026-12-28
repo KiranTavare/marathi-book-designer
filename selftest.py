@@ -8,7 +8,7 @@ Run it from the project folder:
 or from the built program, which is how the Windows build is checked before it
 is published:
 
-    "Naynit Book Studio.exe" --selftest <folder>
+    "NaynitBookStudio.exe" --selftest <folder>
 
 It writes "sample interior.pdf" and "sample cover.pdf" into the folder (the
 current folder by default) and exits with code 0 only if the interior came out
