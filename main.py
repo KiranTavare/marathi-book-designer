@@ -517,23 +517,75 @@ class MainFrame(wx.Frame):
 
 
 
-def _collect_controls(window, out: list[str], depth: int = 0) -> None:
-    """Every control in the window, with the name a screen reader would read."""
-    for child in window.GetChildren():
-        label = ""
+# Controls whose own words are what a screen reader reads out. If one of these
+# has no label, it is unusable without sight, which is what this program is for.
+NEEDS_LABEL = (
+    "Button", "BitmapButton", "ToggleButton", "CheckBox", "RadioButton",
+    "ColourButton",
+)
+
+# wxWidgets gives every window a default name that is not words a person would
+# want read out, so a default name is never shown as if it were a label.
+DEFAULT_NAMES = {
+    "button", "check", "text", "panel", "staticText", "notebook", "choice",
+    "listBox", "list", "scrollBar", "spinctrl", "spinCtrlDouble", "grid",
+}
+
+
+def _readable_label(child) -> str:
+    """The words a screen reader reads for this control."""
+    if isinstance(child, wx.TextCtrl):
+        return ""          # GetLabel on a text box returns what is typed in it
+    for getter in ("GetLabel", "GetLabelText"):
+        method = getattr(child, getter, None)
+        if method is None:
+            continue
         try:
-            if hasattr(child, "GetLabel"):
-                label = child.GetLabel()
+            text = method()
         except Exception:
-            label = ""
-        name = ""
+            continue
+        if text:
+            return str(text).strip()
+    return ""
+
+
+def _collect_controls(window, out: list[str], unlabeled: list[str],
+                      depth: int = 0) -> None:
+    """Every control in the window, with the words a screen reader would read."""
+    for child in window.GetChildren():
+        kind = type(child).__name__
+        label = _readable_label(child)
         try:
-            name = child.GetName()
+            name = child.GetName() or ""
         except Exception:
             name = ""
-        shown = name or label or "(no name)"
-        out.append("  " * depth + f"{type(child).__name__}: {shown}")
-        _collect_controls(child, out, depth + 1)
+        if label:
+            shown = label
+        elif name and name not in DEFAULT_NAMES:
+            shown = f"(name only) {name}"
+        else:
+            shown = "(NO LABEL)"
+        if not label and kind in NEEDS_LABEL:
+            unlabeled.append(f"{kind} with nothing to read: {name or 'no name'}")
+        out.append("  " * depth + f"{kind}: {shown}")
+        _collect_controls(child, out, unlabeled, depth + 1)
+
+
+def _collect_menu_shortcuts(bar, out: list[str]) -> None:
+    """Every menu command and the keys that reach it."""
+    for index in range(bar.GetMenuCount()):
+        menu = bar.GetMenu(index)
+        if menu is None:
+            continue
+        out.append(f"menu {bar.GetMenuLabelText(index)}:")
+        for position in range(menu.GetMenuItemCount()):
+            item = menu.FindItemByPosition(position)
+            if item is None or item.IsSeparator():
+                continue
+            text = item.GetItemLabelText()
+            accel = item.GetAccel()
+            keys = accel.ToString() if accel else "(no shortcut)"
+            out.append(f"  {text} -> {keys}")
 
 
 def ui_check(target: str = ".") -> int:
@@ -569,14 +621,27 @@ def ui_check(target: str = ".") -> int:
             lines.append("keyboard focus on open: "
                          + (type(focus).__name__ if focus else "nothing"))
             lines.append("")
-            lines.append("controls:")
-            _collect_controls(frame, lines)
+            if frame.GetMenuBar() is not None:
+                lines.append("menu commands and their shortcuts:")
+                _collect_menu_shortcuts(frame.GetMenuBar(), lines)
+                lines.append("")
+            lines.append("controls, with the words a screen reader reads:")
+            unlabeled: list[str] = []
+            _collect_controls(frame, lines, unlabeled)
+            lines.append("")
+            if unlabeled:
+                lines.append("controls with nothing for a screen reader to read:")
+                lines.extend("  " + item for item in unlabeled)
+            else:
+                lines.append("every button and tick box has words a screen "
+                             "reader can read")
             result["ok"] = (frame.notebook.GetPageCount() == 3
                             and frame.GetMenuBar() is not None
-                            and frame.GetAcceleratorTable() is not None)
+                            and frame.GetAcceleratorTable() is not None
+                            and not unlabeled)
             if not result["ok"]:
                 lines.append("FAIL: the window is missing its pages, menus or "
-                             "shortcut keys")
+                             "shortcut keys, or a control has no name to read")
         except Exception:
             lines.append("FAIL while inspecting the window:\n"
                          + traceback.format_exc())
