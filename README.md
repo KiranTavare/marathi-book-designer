@@ -1,0 +1,217 @@
+# Marathi Book Designer
+
+An offline Windows program for setting the inside of a Marathi book and
+designing its full-wrap cover, then writing both as print-ready CMYK PDFs. It is
+built to be driven entirely from the keyboard by someone using NVDA or JAWS.
+
+Everything runs on the machine. No internet, no account, no cloud.
+
+---
+
+## What it does
+
+**Book interior**
+
+- Trim sizes: A5, Demy 8vo, Crown 8vo, Royal 8vo, or any custom size in mm.
+- Paper: NS Maplitho Cream, White Maplitho, Art Paper, at 60, 70, 80, 100, 130
+  or 170 gsm, each with its own bulk factor.
+- Sections: title page, copyright page, dedication, preface, auto-generated
+  contents with real page numbers, chapters, poems, blank pages. Add, edit,
+  delete and reorder them.
+- Mirrored margins: the gutter is added to the outer margin, so the inner
+  margin is wider and the text block is the same width on both sides of the
+  spread. Page numbers alternate with it, roman numerals in the front matter.
+- Chapters can start on a right-hand page, with a blank left-hand page inserted
+  when needed.
+- Body and heading type in Noto Serif and Noto Sans Devanagari, with HarfBuzz
+  shaping, so conjuncts (जोडाक्षरे), matras and velantis stay joined.
+
+**Cover**
+
+- Spine width calculated from page count, paper bulk and gsm, plus 0.5 mm of
+  glue, with a manual override for the number the press gives you.
+- Full wrap: 3 mm bleed + back cover + spine + front cover + 3 mm bleed, with
+  the spine and fold positions worked out for you.
+- Elements: text, colour panels, a picture. Each one has numeric controls for
+  left, top, width, height and font size in mm and points, plus Centre, Top,
+  Bottom, Align left and Align right buttons. No dragging, ever.
+- Spine text, rotated 90 degrees, reading top-down or bottom-up, with its own
+  size and colour, and a warning when the spine is under 6 mm.
+- Back cover blurb, author bio, price and an ISBN barcode placeholder.
+- Three layout presets: Classic centre, Modern split, Full image.
+- Optional second copy of the cover with fold and trim guides, kept separate so
+  the print file never contains guide lines.
+
+**Colour**
+
+- Every colour is a named ink with its CMYK values, e.g.
+  "Navy Blue - C:100, M:80, Y:0, K:20".
+- A colour contrast checker grades the pair from Excellent down to Poor and
+  warns above 300% total ink.
+- Both PDFs are written with DeviceCMYK operators only. The program reads the
+  finished file back and tells you whether any RGB leaked in.
+
+**Saving**
+
+- Projects save as `.json` and reopen later, and the work is auto-saved every
+  two minutes and again when the window closes.
+
+---
+
+## Screen reader behaviour
+
+- Every control is labelled, the tab order follows the reading order, and every
+  action has a shortcut key. F1 lists them.
+- Feedback goes to the status bar, and into NVDA itself when NVDA's controller
+  client is available (it ships with NVDA, and the program looks for it in the
+  program folder, `C:\Program Files\NVDA` and `System32`). JAWS reads the status
+  bar and every dialog in the usual way.
+- Alt+R, Read cover summary, prints the whole cover as structured text: trim,
+  paper, page count, spine and where that number came from, the wrap size, the
+  three zones, the background, every element with its position, size, colour and
+  alignment, the spine text, the barcode, contrast against what is behind each
+  piece of text, and whether anything sits in the bleed.
+
+| Key | Action |
+| --- | --- |
+| Ctrl+N / Ctrl+O | New book / open a saved book |
+| Ctrl+S / Ctrl+Shift+S | Save / save as |
+| Ctrl+E | Export the interior PDF |
+| Ctrl+Shift+E | Export the cover PDF |
+| Alt+1 / Alt+2 / Alt+3 | Book details / Book interior / Cover |
+| Alt+R | Read cover summary |
+| Alt+C | Colour contrast checker |
+| Alt+A | Add a book section |
+| Ctrl+Shift+A | Add a cover element |
+| Ctrl+Delete | Delete the selected section or element |
+| Ctrl+Up / Ctrl+Down | Move the selected item up / down |
+| Alt+P | Count the pages |
+| F1 / F2 | Shortcut list / About |
+
+---
+
+## Running it from source
+
+Windows, Python 3.12:
+
+```
+python -m pip install -r requirements.txt
+python main.py
+```
+
+`python selftest.py <folder>` builds a sample 97-page book and checks both PDFs
+without opening a window. That is also how the Windows build checks itself:
+
+```
+MarathiBookDesigner.exe --selftest <folder>
+```
+
+---
+
+## Building the single .exe
+
+PyInstaller cannot cross-compile, so the .exe has to be built on Windows. Two
+ways:
+
+**On a Windows machine you own**
+
+```
+python -m pip install -r requirements.txt pyinstaller
+python -m PyInstaller --noconfirm book-designer.spec
+```
+
+The result is `dist\MarathiBookDesigner.exe`, one file, around 60-90 MB.
+
+**With GitHub Actions, which needs no Windows machine**
+
+`.github/workflows/build-exe.yml` builds on a `windows-latest` runner, runs the
+self test on the finished .exe, and then:
+
+- keeps the .exe as a downloadable artifact of the run (Actions tab, the run,
+  Artifacts, `MarathiBookDesigner-windows`); artifacts need you to be signed in
+  to GitHub;
+- if you pushed a tag such as `v1.0`, also attaches the .exe to a GitHub
+  Release, which anyone can download without signing in.
+
+Start it from the Actions tab with "Run workflow", or:
+
+```
+git tag v1.0
+git push origin v1.0
+```
+
+The first build takes about five minutes. Nothing else is needed on the user's
+machine: no Python, no GTK, no Ghostscript.
+
+---
+
+## The PDF engine, and what it costs to package
+
+The PDFs are made with **WeasyPrint**, which lays out HTML and CSS and shapes
+text with Pango. That matters more than anything else here: Pango is the engine
+GTK uses for Devanagari, so conjuncts, matras, velantis and the headstroke come
+out the way a Marathi book needs. Colours are written with `device-cmyk()`, so
+the PDF stores ink percentages directly and no conversion step is needed; the
+export reads its own file back and reports whether any RGB got in.
+
+An earlier version of this program drew the pages with **fpdf2** and HarfBuzz
+instead, because that stack packs into a single .exe with nothing but pip
+wheels. It was abandoned after looking at the output: fpdf2 2.8.x misplaces the
+glyphs HarfBuzz returns for Devanagari, which lifts the headstroke off the
+letters and tears the last matra off a word. Correct type beats convenient
+packaging, so the engine went back to the one the specification named.
+
+The price is on the build, not on the user:
+
+- WeasyPrint needs Pango, Cairo, HarfBuzz and GLib as **native DLLs**. They are
+  not pip packages. On Windows they come from the MSYS2 GTK runtime, which is
+  what WeasyPrint's own Windows build uses, and the workflow installs them on
+  the runner and puts them on the path so PyInstaller collects them.
+- The program looks for those DLLs next to the .exe (or inside the one-file
+  bundle) and points WeasyPrint at them through `WEASYPRINT_DLL_DIRECTORIES`.
+- A one-file build of this stack is large, roughly 150 to 250 MB, and the first
+  start takes a few seconds while the bundle unpacks itself. The user still
+  installs nothing: no Python, no GTK, no Ghostscript.
+
+## Known limits
+
+- **The barcode is a placeholder.** It draws a box saying "BARCODE PLACEHOLDER"
+  with the ISBN inside, in the size a real EAN-13 needs. A real barcode has to be
+  generated and pasted over it before printing.
+- **Pictures stay in their own colour space.** A JPEG or PNG placed on the cover
+  is RGB, and the program says so in the export message. Ask the press to
+  convert it, or supply a CMYK file.
+- **The spine is an estimate.** Page count × paper caliper + 0.5 mm glue is a
+  good estimate, not a measurement. The press's figure always wins, which is
+  what the manual override is for.
+- **No hyphenation.** Marathi words are not broken at line ends, so a long word
+  moves to the next line whole. Conjuncts are never split, because only spaces
+  are break opportunities.
+
+---
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| `main.py` | the window, menus, shortcut keys, saving and exporting |
+| `ui_details.py` | the Book details page |
+| `ui_interior.py` | the Book interior page |
+| `ui_cover.py` | the Cover page |
+| `ui_dialogs.py` | colour, contrast, cover summary, section and element dialogs |
+| `announce.py` | speaking to NVDA, and the status bar fallback |
+| `calculations.py` | trim sizes, paper, spine, bleed geometry, contrast maths |
+| `colors.py` | named CMYK inks and the readability check |
+| `project.py` | the book project, JSON save and load, cover presets |
+| `interior_weasy.py` | the book as HTML and CSS, then printed to PDF |
+| `cover_weasy.py` | the full-wrap cover and the guides copy |
+| `pdf_engine.py` | export, warnings, and the CMYK read-back check |
+| `summary.py` | the cover summary text |
+| `fonts.py` | finds and registers the Devanagari fonts |
+| `selftest.py` | builds a sample book and checks both PDFs |
+| `assets/fonts/` | Noto Serif and Noto Sans Devanagari, regular and bold |
+| `book-designer.spec` | PyInstaller recipe |
+| `.github/workflows/build-exe.yml` | the Windows build |
+
+The fonts are Noto, by Google, under the SIL Open Font Licence, which allows
+them to be bundled and redistributed with this program.

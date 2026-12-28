@@ -1,0 +1,129 @@
+MARATHI BOOK DESIGNER
+How to install and use it on Windows
+====================================
+
+There is nothing to install. The program is one file.
+
+
+1. DOWNLOAD IT
+--------------
+Download MarathiBookDesigner.exe from the link you were given.
+
+If you build it yourself with GitHub, the file is in the Actions tab of the
+repository: open the finished run, then Artifacts, then
+MarathiBookDesigner-windows. If it was published as a release, the .exe is
+attached to the release and needs no sign-in.
+
+Size: about 60 to 90 MB. That is normal; the Marathi fonts are inside the file.
+
+
+2. PUT IT SOMEWHERE PERMANENT
+-----------------------------
+Move the file out of Downloads and into a folder you keep, for example:
+
+    Documents\Marathi Book Designer\MarathiBookDesigner.exe
+
+You can make a desktop shortcut with Alt+F10 or the context menu key, then
+Enter, then "Create shortcut".
+
+
+3. START IT
+-----------
+Press Enter on the file.
+
+Windows may show a blue box: "Windows protected your PC". That happens because
+the file is not signed with a paid certificate, not because anything is wrong
+with it. Press Tab to "More info", press Enter, then Tab to "Run anyway" and
+press Enter. It will not ask again.
+
+The window opens with the title "Marathi Book Designer". NVDA will say the
+window name and the first control.
+
+
+4. THE FIRST FEW MINUTES
+------------------------
+The window has three pages, and the shortcut keys switch between them:
+
+    Alt+1   Book details
+    Alt+2   Book interior
+    Alt+3   Cover
+
+Alt+1, Book details: type the title, subtitle, author, publisher, place, year,
+ISBN, price, the back cover blurb and the note about the author. These words
+fill the title page, the copyright page and the cover.
+
+Alt+2, Book interior: choose the trim size, the paper and the gsm, then the
+margins. The gutter is the extra space for the binding; the program adds it to
+the outer margin so the text block stays the same width on both sides. Below
+that is the list of sections: title page, copyright, dedication, preface,
+contents, chapters, poems. Press Alt+A to add a section, Enter on a section to
+edit it, Ctrl+Up and Ctrl+Down to reorder.
+
+Alt+P counts the pages. You need that number before the cover can work out the
+spine, so count the pages, or export the interior once.
+
+Ctrl+E exports the interior PDF. Choose where to save it. When it finishes you
+hear the page count and whether every colour is CMYK.
+
+Alt+3, Cover: the spine width is calculated for you. If the press gives you
+their own spine width, tick "Use the spine width given by the press" and type
+it. Choose a layout preset and press Apply preset to place the title, author and
+back cover text. Every element can then be moved with the numeric fields and the
+alignment buttons; nothing needs a mouse.
+
+Alt+R reads the whole cover back to you in words: sizes, positions, colours,
+spine, contrast and whether anything will be cut off in the bleed.
+
+Ctrl+Shift+E exports the cover PDF.
+
+
+5. WHERE THINGS ARE SAVED
+-------------------------
+Ctrl+S saves the book as a .json file wherever you choose. That file is the
+whole book, and you can open it again with Ctrl+O.
+
+Every two minutes, and when you close the window, the work is also saved to:
+
+    %APPDATA%\MarathiBookDesigner\autosave.json
+
+The next time you start the program it reopens that book. If something ever
+goes wrong, the details are written to:
+
+    %APPDATA%\MarathiBookDesigner\log.txt
+
+
+6. THINGS THE PRESS WILL ASK YOU ABOUT
+--------------------------------------
+- The barcode on the back cover is a placeholder box, not a real barcode. An
+  ISBN barcode has to be made and pasted over it before printing.
+- A picture placed on the cover stays RGB. Ask the press to convert it, or give
+  them a CMYK version.
+- The spine width is an estimate from the page count and the paper. The press's
+  own figure wins; type it into the spine override.
+- Give the press two files: the interior PDF and the cover PDF. The cover
+  guides file is for you to check, not for printing.
+
+
+7. SHORTCUT KEYS
+----------------
+F1 lists every shortcut key inside the program, and F2 tells you which fonts
+and which screen reader connection it found.
+
+    Ctrl+N  new book            Ctrl+O  open a book
+    Ctrl+S  save                Ctrl+Shift+S  save as
+    Ctrl+E  export interior     Ctrl+Shift+E  export cover
+    Alt+1/2/3  the three pages  Alt+R  read cover summary
+    Alt+C  colour contrast      Alt+P  count pages
+    Alt+A  add a section        Ctrl+Shift+A  add a cover element
+    Ctrl+Delete  delete the selected item
+    Ctrl+Up / Ctrl+Down  move the selected item
+
+
+8. IF IT WILL NOT START
+-----------------------
+- Make sure you copied the whole file. If the download stopped early the file
+  is smaller than it should be; download it again.
+- Windows may have quarantined it. Check Windows Security, Virus and threat
+  protection, Protection history, and allow the file if it is listed there.
+- If a window opens and closes at once, look in
+  %APPDATA%\MarathiBookDesigner\log.txt for the reason.

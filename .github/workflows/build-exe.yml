@@ -1,0 +1,112 @@
+name: Build the Windows program
+
+# Builds MarathiBookDesigner.exe on a Windows runner, runs the finished exe's
+# own self test (which makes a 97 page sample book and both PDFs), and only
+# then publishes it. A bundle that will not start fails the build instead of
+# reaching anyone.
+#
+# Start it by hand from the Actions tab ("Run workflow"), or push a tag:
+#     git tag v1.0 && git push origin v1.0
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # WeasyPrint needs Pango, Cairo, HarfBuzz and GLib as native DLLs on
+      # Windows. They are not pip packages: they come from the MSYS2 GTK
+      # runtime, which is what WeasyPrint's own Windows build uses.
+      - name: Install the Pango runtime that WeasyPrint needs
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            mingw-w64-ucrt-x86_64-pango
+            mingw-w64-ucrt-x86_64-cairo
+            mingw-w64-ucrt-x86_64-harfbuzz
+            mingw-w64-ucrt-x86_64-gdk-pixbuf2
+            mingw-w64-ucrt-x86_64-libffi
+            mingw-w64-ucrt-x86_64-glib2
+
+      - name: Put the runtime on the path, and remove its Python
+        shell: pwsh
+        run: |
+          "C:\msys64\ucrt64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          Remove-Item C:\msys64\ucrt64\bin\python.exe -ErrorAction SilentlyContinue
+          Get-ChildItem C:\msys64\ucrt64\bin\libpango* | Select-Object -First 3 Name
+
+      - name: Install the packages
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install "pyinstaller>=6"
+
+      - name: Check the source can build a book before packaging it
+        run: |
+          New-Item -ItemType Directory -Force -Path sample-source | Out-Null
+          python selftest.py sample-source
+
+      - name: Build the single .exe
+        run: python -m PyInstaller --noconfirm book-designer.spec
+
+      - name: Check the .exe itself makes both PDFs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path sample | Out-Null
+          & ".\dist\MarathiBookDesigner.exe" --selftest "$PWD\sample"
+          $code = $LASTEXITCODE
+          Get-ChildItem sample | Format-Table Name, Length
+          if (Test-Path "sample\selftest result.txt") { Get-Content "sample\selftest result.txt" }
+          if ($code -ne 0) { throw "The built program failed its self test (exit $code)" }
+
+      - name: Check the .exe opens its window, and that the labels are there
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path uicheck | Out-Null
+          & ".\dist\MarathiBookDesigner.exe" --uicheck "$PWD\uicheck"
+          $code = $LASTEXITCODE
+          if (Test-Path "uicheck\ui check.txt") { Get-Content "uicheck\ui check.txt" }
+          if ($code -ne 0) { throw "The built program did not open its window (exit $code)" }
+
+      - name: Keep the sample PDFs, as proof the build works
+        uses: actions/upload-artifact@v4
+        with:
+          name: sample-pdfs
+          path: |
+            sample/*.pdf
+            sample/selftest result.txt
+            uicheck/ui check.txt
+
+      - name: Keep the .exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: MarathiBookDesigner-windows
+          path: dist/MarathiBookDesigner.exe
+
+      - name: Attach the .exe to a release, so it can be downloaded without signing in
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/MarathiBookDesigner.exe
+          body: |
+            Marathi Book Designer, built automatically from this tag.
+            Download MarathiBookDesigner.exe and run it. Nothing else is needed.
+            The first start takes a few seconds while the file unpacks itself.

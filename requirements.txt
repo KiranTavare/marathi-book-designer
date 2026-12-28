@@ -1,0 +1,6 @@
+# Marathi Book Designer -- Python packages
+# Python 3.12 is what the Windows build uses (WeasyPrint 70 needs 3.11 or newer).
+
+wxPython>=4.2.2,<5        # the window, built on native Windows controls
+weasyprint>=67,<71        # HTML/CSS to PDF, and the Devanagari shaping (Pango)
+Pillow>=10                # images, and a dependency of WeasyPrint

@@ -1,0 +1,216 @@
+"""
+cover_weasy.py -- build the full-wrap cover as HTML and print it with WeasyPrint.
+
+The cover is one wide page: 3 mm bleed, the back cover, the spine, the front
+cover, 3 mm bleed. Every element is an absolutely positioned box measured in
+millimetres from the top-left corner of that page, which is exactly how a
+cover is specified to a press.
+
+Spine text is rotated with a CSS transform, so it reads down the spine the way
+Indian and British presses expect. Colours are device-cmyk(), so no conversion
+happens anywhere.
+"""
+
+from __future__ import annotations
+
+import html
+from pathlib import Path
+from typing import Callable, Optional
+
+import calculations as calc
+import colors as col
+import fonts
+import project as proj
+
+
+def _mm(value: float) -> str:
+    return f"{value:.2f}mm"
+
+
+def _cmyk(color) -> str:
+    c, m, y, k = col.as_cmyk(color)
+    return f"device-cmyk({c / 100:.4f} {m / 100:.4f} {y / 100:.4f} {k / 100:.4f})"
+
+
+def _font_url(path: Optional[Path]) -> str:
+    return path.resolve().as_uri() if path else ""
+
+
+def _fonts_css() -> str:
+    serif = _font_url(fonts.font_path("serif", ""))
+    serif_bold = _font_url(fonts.font_path("serif", "B") or fonts.font_path("serif", ""))
+    sans = _font_url(fonts.font_path("sans", ""))
+    sans_bold = _font_url(fonts.font_path("sans", "B") or fonts.font_path("sans", ""))
+    return f"""
+@font-face {{ font-family: "BookSerif"; font-weight: normal; src: url("{serif}"); }}
+@font-face {{ font-family: "BookSerif"; font-weight: bold; src: url("{serif_bold}"); }}
+@font-face {{ font-family: "BookSans"; font-weight: normal; src: url("{sans}"); }}
+@font-face {{ font-family: "BookSans"; font-weight: bold; src: url("{sans_bold}"); }}
+"""
+
+
+def _element_html(element: proj.CoverElement, geometry: calc.CoverGeometry) -> str:
+    if not element.visible:
+        return ""
+    left = element.abs_x_mm(geometry)
+    style = [
+        f"left: {_mm(left)}",
+        f"top: {_mm(element.y_mm)}",
+        f"width: {_mm(element.w_mm)}",
+        f"height: {_mm(element.h_mm)}",
+    ]
+    if element.kind == "panel":
+        style.append(f"background: {_cmyk(element.color)}")
+        return f'<div class="panel" style="{"; ".join(style)}"></div>'
+    if element.kind == "image":
+        return (f'<div class="picture" style="{"; ".join(style)}">'
+                "PICTURE GOES HERE</div>")
+    if not element.text.strip():
+        return ""
+    style.append(f"color: {_cmyk(element.color)}")
+    style.append(f"font-size: {element.font_pt:g}pt")
+    style.append("font-weight: bold" if element.bold else "font-weight: normal")
+    style.append({
+        "left": "text-align: left",
+        "right": "text-align: right",
+    }.get(element.align, "text-align: center"))
+    style.append("align-items: " + {"top": "flex-start", "bottom": "flex-end"}
+                 .get(element.valign, "center"))
+    return (f'<div class="text" style="{"; ".join(style)}">'
+            f'<div class="inner">{html.escape(element.text)}</div></div>')
+
+
+def _spine_html(project: proj.Project, geometry: calc.CoverGeometry) -> str:
+    cover = project.cover
+    if cover.spine_mode == "none" or geometry.spine_mm <= 0:
+        return ""
+    if cover.spine_mode == "custom":
+        title = cover.spine_title.strip()
+        author = cover.spine_author.strip()
+    else:
+        title = project.details.title.strip()
+        author = project.details.author.strip()
+    text = "   ".join(part for part in (title, author) if part)
+    if not text:
+        return ""
+    angle = 90 if cover.spine_direction == "top-to-bottom" else -90
+    return (
+        f'<div class="spine" style="left: {_mm(geometry.spine_x)}; '
+        f'top: {_mm(geometry.top_y)}; width: {_mm(geometry.spine_mm)}; '
+        f'height: {_mm(geometry.trim_h)};">'
+        f'<div class="spine-text" style="transform: rotate({angle}deg); '
+        f'color: {_cmyk(cover.spine_color)}; '
+        f'font-size: {cover.spine_font_pt:g}pt;">{html.escape(text)}</div></div>')
+
+
+def _barcode_html(project: proj.Project, geometry: calc.CoverGeometry) -> str:
+    cover = project.cover
+    if not cover.show_barcode:
+        return ""
+    width = 38.0
+    height = width * 0.55
+    left = cover.barcode_x_mm if cover.barcode_x_mm > 0 else geometry.back_x + 12
+    top = (cover.barcode_y_mm if cover.barcode_y_mm > 0
+           else geometry.top_y + geometry.trim_h - height - 15)
+    isbn = project.details.isbn.strip() or "add the ISBN here"
+    return (
+        f'<div class="barcode" style="left: {_mm(left)}; top: {_mm(top)}; '
+        f'width: {_mm(width)}; height: {_mm(height)};">'
+        "<div>BARCODE PLACEHOLDER</div>"
+        f"<div>{html.escape(isbn)}</div>"
+        "<div>replace before printing</div></div>")
+
+
+def build_cover_html(project: proj.Project) -> str:
+    geometry = project.geometry()
+    body = "".join(_element_html(element, geometry)
+                   for element in project.cover.elements)
+    css = f"""
+{_fonts_css()}
+@page {{ size: {_mm(geometry.total_w)} {_mm(geometry.total_h)}; margin: 0; }}
+html, body {{ margin: 0; padding: 0; }}
+body {{ position: relative; width: {_mm(geometry.total_w)};
+        height: {_mm(geometry.total_h)};
+        font-family: "BookSerif";
+        background: {_cmyk(project.cover.background)}; }}
+.panel {{ position: absolute; }}
+.picture {{ position: absolute; background: {_cmyk(col.make_color("Light Grey"))};
+            color: {_cmyk(col.make_color("Dark Grey"))}; font-size: 9pt;
+            display: flex; align-items: center; justify-content: center;
+            text-align: center; }}
+.text {{ position: absolute; display: flex; justify-content: center;
+         line-height: 1.25; }}
+.text .inner {{ width: 100%; }}
+.spine {{ position: absolute; display: flex; align-items: center;
+          justify-content: center; }}
+.spine-text {{ white-space: nowrap; font-family: "BookSans";
+               font-weight: bold; }}
+.barcode {{ position: absolute; border: 0.3mm solid {_cmyk(col.make_color("Black"))};
+            background: {_cmyk(col.make_color("White"))};
+            color: {_cmyk(col.make_color("Black"))}; font-family: "BookSans";
+            font-size: 6.5pt; text-align: center;
+            display: flex; flex-direction: column; justify-content: center; }}
+"""
+    return ('<!doctype html><html lang="mr"><head><meta charset="utf-8">'
+            f"<title>{html.escape(project.book_title())} - cover</title>"
+            f"<style>{css}</style></head><body>{body}"
+            f"{_spine_html(project, geometry)}{_barcode_html(project, geometry)}"
+            "</body></html>")
+
+
+def build_guides_html(project: proj.Project) -> str:
+    """A second copy for checking: trim lines and the two spine folds."""
+    geometry = project.geometry()
+    ink = _cmyk(col.make_color("Rich Black"))
+    css = f"""
+@page {{ size: {_mm(geometry.total_w)} {_mm(geometry.total_h)}; margin: 0; }}
+html, body {{ margin: 0; padding: 0; }}
+body {{ position: relative; width: {_mm(geometry.total_w)};
+        height: {_mm(geometry.total_h)}; background: white;
+        font-family: "BookSans"; font-size: 7pt; color: {ink}; }}
+.guide {{ position: absolute; border: 0.2mm dashed {ink}; }}
+.vline {{ position: absolute; border-left: 0.2mm dashed {ink}; }}
+.label {{ position: absolute; }}
+"""
+    trim = (f'<div class="guide" style="left: {_mm(geometry.bleed_mm)}; '
+            f'top: {_mm(geometry.bleed_mm)}; '
+            f'width: {_mm(geometry.trim_w * 2 + geometry.spine_mm)}; '
+            f'height: {_mm(geometry.trim_h)};"></div>')
+    folds = (
+        f'<div class="vline" style="left: {_mm(geometry.spine_x)}; top: 0; '
+        f'height: {_mm(geometry.total_h)};"></div>'
+        f'<div class="vline" style="left: {_mm(geometry.front_x)}; top: 0; '
+        f'height: {_mm(geometry.total_h)};"></div>')
+    labels = (
+        f'<div class="label" style="left: {_mm(geometry.back_x + 2)}; '
+        f'top: {_mm(geometry.bleed_mm + 4)};">BACK COVER</div>'
+        f'<div class="label" style="left: {_mm(geometry.spine_x + 1)}; '
+        f'top: {_mm(geometry.total_h - 6)};">SPINE</div>'
+        f'<div class="label" style="left: {_mm(geometry.front_x + 2)}; '
+        f'top: {_mm(geometry.bleed_mm + 4)};">FRONT COVER</div>')
+    return ('<!doctype html><html lang="mr"><head><meta charset="utf-8">'
+            f"<title>cover guides</title><style>{css}</style></head>"
+            f"<body>{trim}{folds}{labels}</body></html>")
+
+
+def render(project: proj.Project, out_path: str | Path,
+           guides_path: Optional[str | Path] = None,
+           report: Optional[Callable[[str], None]] = None) -> dict:
+    """Write the cover PDF, and the guides copy when asked."""
+    from weasyprint import HTML
+
+    report = report or (lambda message: None)
+    geometry = project.geometry()
+    report(f"Drawing a {geometry.total_w:.1f} by {geometry.total_h:.1f} mm wrap")
+    HTML(string=build_cover_html(project)).write_pdf(str(out_path))
+
+    guides = None
+    if guides_path and project.cover.export_guides:
+        guides = Path(guides_path)
+        HTML(string=build_guides_html(project)).write_pdf(str(guides))
+    return {
+        "width_mm": geometry.total_w,
+        "height_mm": geometry.total_h,
+        "spine_mm": geometry.spine_mm,
+        "guides_path": guides,
+    }

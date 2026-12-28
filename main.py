@@ -1,0 +1,666 @@
+"""
+main.py -- Marathi Book Designer.
+
+An offline Windows program for setting the inside of a Marathi book and
+designing its full-wrap cover, built to be driven entirely from the keyboard by
+someone using NVDA or JAWS.
+
+Run it with:      python main.py
+Build the .exe:   see README.md, or the GitHub Actions workflow in
+                  .github/workflows/build-exe.yml
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import traceback
+from pathlib import Path
+
+import wx
+
+import announce
+import fonts
+import interior_weasy
+import pdf_engine
+import project as proj
+import summary
+import ui_cover
+import ui_details
+import ui_dialogs
+import ui_interior
+
+APP_NAME = "Marathi Book Designer"
+
+# Menu command ids
+ID_NEW = wx.ID_NEW
+ID_OPEN = wx.ID_OPEN
+ID_SAVE = wx.ID_SAVE
+ID_SAVE_AS = wx.ID_SAVEAS
+ID_EXIT = wx.ID_EXIT
+ID_EXPORT_INTERIOR = wx.NewIdRef()
+ID_EXPORT_COVER = wx.NewIdRef()
+ID_ADD_SECTION = wx.NewIdRef()
+ID_ADD_ELEMENT = wx.NewIdRef()
+ID_DELETE_SELECTED = wx.NewIdRef()
+ID_MOVE_UP = wx.NewIdRef()
+ID_MOVE_DOWN = wx.NewIdRef()
+ID_PAGE_DETAILS = wx.NewIdRef()
+ID_PAGE_INTERIOR = wx.NewIdRef()
+ID_PAGE_COVER = wx.NewIdRef()
+ID_SUMMARY = wx.NewIdRef()
+ID_CONTRAST = wx.NewIdRef()
+ID_COUNT_PAGES = wx.NewIdRef()
+ID_SHORTCUTS = wx.NewIdRef()
+ID_ABOUT = wx.NewIdRef()
+
+SHORTCUTS: list[tuple[str, int, int, str]] = [
+    ("Ctrl+N", wx.ACCEL_CTRL, ID_NEW, "New book"),
+    ("Ctrl+O", wx.ACCEL_CTRL, ID_OPEN, "Open a saved book"),
+    ("Ctrl+S", wx.ACCEL_CTRL, ID_SAVE, "Save the book"),
+    ("Ctrl+Shift+S", wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ID_SAVE_AS,
+     "Save the book under a new name"),
+    ("Ctrl+E", wx.ACCEL_CTRL, ID_EXPORT_INTERIOR, "Export the interior PDF"),
+    ("Ctrl+Shift+E", wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ID_EXPORT_COVER,
+     "Export the cover PDF"),
+    ("Alt+1", wx.ACCEL_ALT, ID_PAGE_DETAILS, "Go to Book details"),
+    ("Alt+2", wx.ACCEL_ALT, ID_PAGE_INTERIOR, "Go to Book interior"),
+    ("Alt+3", wx.ACCEL_ALT, ID_PAGE_COVER, "Go to Cover"),
+    ("Alt+R", wx.ACCEL_ALT, ID_SUMMARY, "Read cover summary"),
+    ("Alt+C", wx.ACCEL_ALT, ID_CONTRAST, "Colour contrast checker"),
+    ("Alt+A", wx.ACCEL_ALT, ID_ADD_SECTION, "Add a book section"),
+    ("Ctrl+Shift+A", wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ID_ADD_ELEMENT,
+     "Add a cover element"),
+    ("Ctrl+Delete", wx.ACCEL_CTRL, ID_DELETE_SELECTED,
+     "Delete the selected section or element"),
+    ("Ctrl+Up", wx.ACCEL_CTRL, ID_MOVE_UP, "Move the selected item up"),
+    ("Ctrl+Down", wx.ACCEL_CTRL, ID_MOVE_DOWN, "Move the selected item down"),
+    ("Alt+P", wx.ACCEL_ALT, ID_COUNT_PAGES, "Count the pages"),
+    ("F1", wx.ACCEL_NORMAL, ID_SHORTCUTS, "This list of shortcuts"),
+    ("F2", wx.ACCEL_NORMAL, ID_ABOUT, "About this program"),
+]
+
+
+def log_path() -> Path:
+    base = os.environ.get("APPDATA") or str(Path.home())
+    folder = Path(base) / "MarathiBookDesigner"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / "log.txt"
+
+
+def write_crash(error: BaseException) -> Path:
+    path = log_path()
+    with open(path, "a", encoding="utf-8") as handle:
+        handle.write("\n---- crash ----\n")
+        handle.write("".join(traceback.format_exception(
+            type(error), error, error.__traceback__)))
+    return path
+
+
+class MainFrame(wx.Frame):
+    def __init__(self):
+        super().__init__(None, title=APP_NAME, size=(1060, 780))
+        self.project = proj.Project.default()
+        self.project_path: Path | None = None
+        self.dirty = False
+        self.last_dir = str(Path.home())
+
+        self.announcer = announce.Announcer(self._set_status)
+        self.CreateStatusBar(2)
+        self.SetStatusWidths([-3, -1])
+        self.SetStatusText("Ready", 1)
+
+        self._build_menu()
+        self._build_body()
+        self.SetAcceleratorTable(wx.AcceleratorTable(
+            [(flags, self._keycode(keys), command)
+             for keys, flags, command, _description in SHORTCUTS]))
+
+        self.timer = wx.Timer(self)
+        self.Bind(wx.EVT_TIMER, self._on_timer, self.timer)
+        self.timer.Start(120000)
+        self.Bind(wx.EVT_CLOSE, self._on_close)
+
+        self._restore_session()
+        self.announce(
+            f"{APP_NAME} ready. {self.project.book_title()}. "
+            f"Press F1 for the list of shortcut keys.", interrupt=True)
+
+    # ------------------------------------------------------------------ build
+    def _keycode(self, keys: str) -> int:
+        key = keys.split("+")[-1]
+        special = {"Delete": wx.WXK_DELETE, "Up": wx.WXK_UP, "Down": wx.WXK_DOWN,
+                   "Left": wx.WXK_LEFT, "Right": wx.WXK_RIGHT,
+                   "F1": wx.WXK_F1, "F2": wx.WXK_F2}
+        if key in special:
+            return special[key]
+        return ord(key.upper())
+
+    def _build_menu(self) -> None:
+        menu_bar = wx.MenuBar()
+
+        file_menu = wx.Menu()
+        file_menu.Append(ID_NEW, "New book\tCtrl+N")
+        file_menu.Append(ID_OPEN, "Open book...\tCtrl+O")
+        file_menu.Append(ID_SAVE, "Save book\tCtrl+S")
+        file_menu.Append(ID_SAVE_AS, "Save book as...\tCtrl+Shift+S")
+        file_menu.AppendSeparator()
+        file_menu.Append(ID_EXPORT_INTERIOR, "Export interior PDF...\tCtrl+E")
+        file_menu.Append(ID_EXPORT_COVER, "Export cover PDF...\tCtrl+Shift+E")
+        file_menu.AppendSeparator()
+        file_menu.Append(ID_EXIT, "Exit\tAlt+F4")
+        menu_bar.Append(file_menu, "File")
+
+        edit_menu = wx.Menu()
+        edit_menu.Append(ID_ADD_SECTION, "Add book section...\tAlt+A")
+        edit_menu.Append(ID_ADD_ELEMENT, "Add cover element...\tCtrl+Shift+A")
+        edit_menu.Append(ID_DELETE_SELECTED,
+                         "Delete selected item\tCtrl+Delete")
+        edit_menu.Append(ID_MOVE_UP, "Move selected item up\tCtrl+Up")
+        edit_menu.Append(ID_MOVE_DOWN, "Move selected item down\tCtrl+Down")
+        menu_bar.Append(edit_menu, "Edit")
+
+        view_menu = wx.Menu()
+        view_menu.Append(ID_PAGE_DETAILS, "Book details\tAlt+1")
+        view_menu.Append(ID_PAGE_INTERIOR, "Book interior\tAlt+2")
+        view_menu.Append(ID_PAGE_COVER, "Cover\tAlt+3")
+        view_menu.AppendSeparator()
+        view_menu.Append(ID_SUMMARY, "Read cover summary\tAlt+R")
+        view_menu.Append(ID_CONTRAST, "Colour contrast checker\tAlt+C")
+        menu_bar.Append(view_menu, "View")
+
+        tools_menu = wx.Menu()
+        tools_menu.Append(ID_COUNT_PAGES, "Count pages\tAlt+P")
+        menu_bar.Append(tools_menu, "Tools")
+
+        help_menu = wx.Menu()
+        help_menu.Append(ID_SHORTCUTS, "Keyboard shortcuts\tF1")
+        help_menu.Append(ID_ABOUT, "About\tF2")
+        menu_bar.Append(help_menu, "Help")
+
+        self.SetMenuBar(menu_bar)
+        self.Bind(wx.EVT_MENU, lambda event: self.new_book(), id=ID_NEW)
+        self.Bind(wx.EVT_MENU, lambda event: self.open_book(), id=ID_OPEN)
+        self.Bind(wx.EVT_MENU, lambda event: self.save_book(), id=ID_SAVE)
+        self.Bind(wx.EVT_MENU, lambda event: self.save_book(True), id=ID_SAVE_AS)
+        self.Bind(wx.EVT_MENU, lambda event: self.export_interior(),
+                  id=ID_EXPORT_INTERIOR)
+        self.Bind(wx.EVT_MENU, lambda event: self.export_cover(),
+                  id=ID_EXPORT_COVER)
+        self.Bind(wx.EVT_MENU, lambda event: self.Close(), id=ID_EXIT)
+        self.Bind(wx.EVT_MENU, lambda event: self.add_section(), id=ID_ADD_SECTION)
+        self.Bind(wx.EVT_MENU, lambda event: self.add_element(),
+                  id=ID_ADD_ELEMENT)
+        self.Bind(wx.EVT_MENU, lambda event: self.delete_selected(),
+                  id=ID_DELETE_SELECTED)
+        self.Bind(wx.EVT_MENU, lambda event: self.move_selected(-1),
+                  id=ID_MOVE_UP)
+        self.Bind(wx.EVT_MENU, lambda event: self.move_selected(1),
+                  id=ID_MOVE_DOWN)
+        self.Bind(wx.EVT_MENU, lambda event: self.show_page(0), id=ID_PAGE_DETAILS)
+        self.Bind(wx.EVT_MENU, lambda event: self.show_page(1), id=ID_PAGE_INTERIOR)
+        self.Bind(wx.EVT_MENU, lambda event: self.show_page(2), id=ID_PAGE_COVER)
+        self.Bind(wx.EVT_MENU, lambda event: self.read_cover_summary(),
+                  id=ID_SUMMARY)
+        self.Bind(wx.EVT_MENU, lambda event: self.contrast_check(),
+                  id=ID_CONTRAST)
+        self.Bind(wx.EVT_MENU, lambda event: self.count_pages(), id=ID_COUNT_PAGES)
+        self.Bind(wx.EVT_MENU, lambda event: self.show_shortcuts(),
+                  id=ID_SHORTCUTS)
+        self.Bind(wx.EVT_MENU, lambda event: self.show_about(), id=ID_ABOUT)
+
+    def _build_body(self) -> None:
+        panel = wx.Panel(self)
+        outer = wx.BoxSizer(wx.VERTICAL)
+        self.notebook = wx.Notebook(panel)
+        self.details_panel = ui_details.DetailsPanel(self.notebook, self)
+        self.interior_panel = ui_interior.InteriorPanel(self.notebook, self)
+        self.cover_panel = ui_cover.CoverPanel(self.notebook, self)
+        self.notebook.AddPage(self.details_panel, "Book details")
+        self.notebook.AddPage(self.interior_panel, "Book interior")
+        self.notebook.AddPage(self.cover_panel, "Cover")
+        self.notebook.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self._on_page_changed)
+        outer.Add(self.notebook, 1, wx.EXPAND | wx.ALL, 4)
+        panel.SetSizer(outer)
+
+    # ------------------------------------------------------------- announcing
+    def _set_status(self, text: str) -> None:
+        self.SetStatusText(text[:250], 0)
+
+    def announce(self, text: str, interrupt: bool = False) -> None:
+        self.announcer.speak(text, interrupt=interrupt)
+
+    def mark_dirty(self) -> None:
+        self.dirty = True
+        self._update_title()
+
+    def _update_title(self) -> None:
+        name = self.project.book_title()
+        mark = "*" if self.dirty else ""
+        self.SetTitle(f"{APP_NAME} - {name}{mark}")
+        self.SetStatusText(("Unsaved changes" if self.dirty else "Saved"), 1)
+
+    # -------------------------------------------------------------- project IO
+    def _restore_session(self) -> None:
+        saved = proj.Project.load_autosave()
+        if saved is not None and (saved.details.title.strip()
+                                  or saved.measured_pages):
+            self.project = saved
+            self.dirty = False
+        self.refresh_all()
+
+    def refresh_all(self) -> None:
+        self.details_panel.load()
+        self.interior_panel.load()
+        self.cover_panel.load()
+        self._update_title()
+
+    def refresh_cover(self) -> None:
+        self.cover_panel.refresh_labels()
+        self.cover_panel.refresh_elements()
+
+    def new_book(self) -> None:
+        self.project = proj.Project.default()
+        self.project_path = None
+        self.dirty = False
+        self.refresh_all()
+        self.announce("New book started. Fill in the book details first, "
+                      "then set the trim size on the Book interior page.",
+                      interrupt=True)
+
+    def open_book(self) -> None:
+        dialog = wx.FileDialog(
+            self, "Open a book project", defaultDir=self.last_dir,
+            wildcard="Book projects (*.json)|*.json|All files|*.*",
+            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST)
+        if dialog.ShowModal() != wx.ID_OK:
+            dialog.Destroy()
+            return
+        path = dialog.GetPath()
+        dialog.Destroy()
+        try:
+            self.project = proj.Project.load(path)
+        except Exception as error:
+            self._show_error("The project could not be opened", error)
+            return
+        self.project_path = Path(path)
+        self.last_dir = str(self.project_path.parent)
+        self.dirty = False
+        self.refresh_all()
+        self.announce(f"Opened {path}. {self.project.book_title()}, "
+                      f"{self.project.measured_pages} pages.", interrupt=True)
+
+    def save_book(self, save_as: bool = False) -> bool:
+        path = self.project_path
+        if path is None or save_as:
+            dialog = wx.FileDialog(
+                self, "Save the book project", defaultDir=self.last_dir,
+                defaultFile=f"{self.project.suggested_stem()}.json",
+                wildcard="Book projects (*.json)|*.json",
+                style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT)
+            if dialog.ShowModal() != wx.ID_OK:
+                dialog.Destroy()
+                return False
+            path = Path(dialog.GetPath())
+            dialog.Destroy()
+        try:
+            self.project.save(path)
+        except Exception as error:
+            self._show_error("The project could not be saved", error)
+            return False
+        self.project_path = path
+        self.last_dir = str(path.parent)
+        self.dirty = False
+        self._update_title()
+        self.announce(f"Saved to {path}.", interrupt=True)
+        return True
+
+    # ---------------------------------------------------------------- exports
+    def _ask_for_pdf(self, title: str, default_name: str) -> Path | None:
+        dialog = wx.FileDialog(
+            self, title, defaultDir=self.last_dir, defaultFile=default_name,
+            wildcard="PDF files (*.pdf)|*.pdf",
+            style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT)
+        if dialog.ShowModal() != wx.ID_OK:
+            dialog.Destroy()
+            return None
+        path = Path(dialog.GetPath())
+        dialog.Destroy()
+        self.last_dir = str(path.parent)
+        return path
+
+    def export_interior(self) -> None:
+        stem = self.project.suggested_stem()
+        path = self._ask_for_pdf("Save the interior PDF as",
+                                 f"{stem} - interior.pdf")
+        if path is None:
+            return
+        self.announce("Exporting the interior PDF. One moment.", interrupt=True)
+        wx.BeginBusyCursor()
+        try:
+            result, check = pdf_engine.export_interior(
+                self.project, path, report=self.announce)
+        except Exception as error:
+            self._show_error("The interior PDF could not be made", error)
+            return
+        finally:
+            wx.EndBusyCursor()
+        self.mark_dirty()
+        self.refresh_cover()
+        self.interior_panel.refresh_numbers()
+        message = (f"Interior PDF saved. {result.pages} pages. "
+                   f"Colours: {'all CMYK' if check.colours_are_cmyk else 'RGB found'}. "
+                   f"File: {path}")
+        if result.warnings:
+            message += "\n\n" + "\n".join(result.warnings)
+        if result.sections_skipped:
+            message += ("\n\nSkipped empty sections: "
+                        + ", ".join(result.sections_skipped))
+        self.announce(message, interrupt=True)
+        self._show_message(message, "Interior PDF exported")
+
+    def export_cover(self) -> None:
+        stem = self.project.suggested_stem()
+        path = self._ask_for_pdf("Save the cover PDF as",
+                                 f"{stem} - cover.pdf")
+        if path is None:
+            return
+        guides = path.with_name(path.stem + " - guides.pdf")
+        self.announce("Exporting the cover PDF. One moment.", interrupt=True)
+        wx.BeginBusyCursor()
+        try:
+            result, check = pdf_engine.export_cover(
+                self.project, path, guides, report=self.announce)
+        except Exception as error:
+            self._show_error("The cover PDF could not be made", error)
+            return
+        finally:
+            wx.EndBusyCursor()
+        message = (f"Cover PDF saved. {result.width_mm:.1f} by "
+                   f"{result.height_mm:.1f} millimetres, spine "
+                   f"{result.spine_mm:.2f} millimetres. "
+                   f"Colours: {'all CMYK' if check.colours_are_cmyk else 'RGB found'}. "
+                   f"File: {path}")
+        if result.guides_path:
+            message += f"\n\nGuides copy: {result.guides_path}"
+        if result.warnings:
+            message += "\n\n" + "\n".join(result.warnings)
+        self.announce(message, interrupt=True)
+        self._show_message(message, "Cover PDF exported")
+
+    # ------------------------------------------------------------------ pages
+    def show_page(self, index: int) -> None:
+        self.notebook.SetSelection(index)
+        page = self.notebook.GetCurrentPage()
+        self.notebook.SetFocus()
+        titles = ["Book details", "Book interior", "Cover"]
+        self.announce(f"{titles[index]} page.", interrupt=True)
+        if hasattr(page, "sections"):
+            page.sections.SetFocus()
+
+    def _on_page_changed(self, event) -> None:
+        index = event.GetSelection()
+        titles = ["Book details", "Book interior", "Cover"]
+        if 0 <= index < len(titles):
+            self.announce(f"{titles[index]} page.")
+        event.Skip()
+
+    # --------------------------------------------------------------- edit menu
+    def add_section(self) -> None:
+        self.show_page(1)
+        self.interior_panel._on_add_section(None)
+
+    def add_element(self) -> None:
+        self.show_page(2)
+        self.cover_panel._on_add_element(None)
+
+    def delete_selected(self) -> None:
+        if self.notebook.GetSelection() == 1:
+            self.interior_panel._on_delete_section(None)
+        elif self.notebook.GetSelection() == 2:
+            self.cover_panel._on_delete_element(None)
+
+    def move_selected(self, offset: int) -> None:
+        if self.notebook.GetSelection() == 1:
+            self.interior_panel._move(offset)
+        elif self.notebook.GetSelection() == 2:
+            self.cover_panel._move(offset)
+
+    # ------------------------------------------------------------------ tools
+    def count_pages(self) -> None:
+        self.announce("Counting the pages, one moment.", interrupt=True)
+        wx.BeginBusyCursor()
+        try:
+            pages = interior_weasy.count_pages(self.project)
+        except Exception as error:
+            self._show_error("The pages could not be counted", error)
+            return
+        finally:
+            wx.EndBusyCursor()
+        self.project.measured_pages = pages
+        self.mark_dirty()
+        self.interior_panel.refresh_numbers()
+        self.refresh_cover()
+        self.announce(f"{pages} pages. Spine "
+                      f"{self.project.spine_mm():.2f} millimetres.",
+                      interrupt=True)
+
+    def read_cover_summary(self) -> None:
+        text = summary.cover_summary(self.project)
+        dialog = ui_dialogs.SummaryDialog(self, text)
+        self.announce("Cover summary.", interrupt=True)
+        dialog.ShowModal()
+        dialog.Destroy()
+
+    def contrast_check(self) -> None:
+        dialog = ui_dialogs.ContrastDialog(
+            self, self.project.interior.text_color,
+            self.project.cover.background)
+        self.announce("Colour contrast checker.", interrupt=True)
+        dialog.ShowModal()
+        dialog.Destroy()
+
+    def show_shortcuts(self) -> None:
+        entries = [(keys, description)
+                   for keys, _flags, _id, description in SHORTCUTS]
+        dialog = ui_dialogs.ShortcutsDialog(self, entries)
+        dialog.ShowModal()
+        dialog.Destroy()
+
+    def show_about(self) -> None:
+        text = (f"{APP_NAME}\n\n"
+                "Sets the inside of a Marathi book and designs a full wrap "
+                "cover, and writes both as print ready CMYK PDFs.\n\n"
+                f"Fonts: {fonts.describe()}\n"
+                f"Screen reader: {self.announcer.backend_description()}\n"
+                f"Project files: JSON, saved wherever you choose.\n"
+                f"Log: {log_path()}")
+        self.announce(text, interrupt=True)
+        self._show_message(text, "About " + APP_NAME)
+
+    # ------------------------------------------------------------------ misc
+    def _show_message(self, text: str, title: str) -> None:
+        dialog = wx.MessageDialog(self, text, title,
+                                  wx.OK | wx.ICON_INFORMATION)
+        dialog.ShowModal()
+        dialog.Destroy()
+
+    def _show_error(self, what: str, error: BaseException) -> None:
+        path = write_crash(error)
+        message = (f"{what}.\n\n{type(error).__name__}: {error}\n\n"
+                   f"Details were written to {path}")
+        self.announce(message, interrupt=True)
+        dialog = wx.MessageDialog(self, message, "Something went wrong",
+                                  wx.OK | wx.ICON_ERROR)
+        dialog.ShowModal()
+        dialog.Destroy()
+
+    def _on_timer(self, event) -> None:
+        if self.dirty:
+            self.project.autosave()
+
+    def _on_close(self, event) -> None:
+        if self.dirty:
+            answer = wx.MessageDialog(
+                self, "Save the book before closing?", APP_NAME,
+                wx.YES_NO | wx.CANCEL | wx.ICON_QUESTION)
+            reply = answer.ShowModal()
+            answer.Destroy()
+            if reply == wx.ID_CANCEL:
+                return
+            if reply == wx.ID_YES and not self.save_book():
+                return
+        self.project.autosave()
+        self.timer.Stop()
+        self.Destroy()
+
+
+
+
+def _collect_controls(window, out: list[str], depth: int = 0) -> None:
+    """Every control in the window, with the name a screen reader would read."""
+    for child in window.GetChildren():
+        label = ""
+        try:
+            if hasattr(child, "GetLabel"):
+                label = child.GetLabel()
+        except Exception:
+            label = ""
+        name = ""
+        try:
+            name = child.GetName()
+        except Exception:
+            name = ""
+        shown = name or label or "(no name)"
+        out.append("  " * depth + f"{type(child).__name__}: {shown}")
+        _collect_controls(child, out, depth + 1)
+
+
+def ui_check(target: str = ".") -> int:
+    """Open the real window, list its controls, close it again.
+
+    Used by the Windows build: a download that will not open is the worst
+    outcome for someone who cannot see the screen, so the build opens the
+    program once and fails if that does not work.
+    """
+    import traceback
+
+    folder = Path(target)
+    folder.mkdir(parents=True, exist_ok=True)
+    lines: list[str] = []
+    result = {"ok": False}
+
+    def finish(frame, app):
+        try:
+            lines.append(f"window title: {frame.GetTitle()}")
+            lines.append(f"window size: {frame.GetSize()}")
+            lines.append(f"menu bar present: {frame.GetMenuBar() is not None}")
+            if frame.GetMenuBar() is not None:
+                lines.append("menus: " + ", ".join(
+                    frame.GetMenuBar().GetMenuLabelText(index)
+                    for index in range(frame.GetMenuBar().GetMenuCount())))
+            lines.append(f"accelerator table: "
+                         f"{frame.GetAcceleratorTable() is not None}")
+            lines.append(f"pages: {frame.notebook.GetPageCount()} ("
+                         + ", ".join(frame.notebook.GetPageText(index)
+                                     for index in range(frame.notebook.GetPageCount()))
+                         + ")")
+            focus = wx.Window.FindFocus()
+            lines.append("keyboard focus on open: "
+                         + (type(focus).__name__ if focus else "nothing"))
+            lines.append("")
+            lines.append("controls:")
+            _collect_controls(frame, lines)
+            result["ok"] = (frame.notebook.GetPageCount() == 3
+                            and frame.GetMenuBar() is not None
+                            and frame.GetAcceleratorTable() is not None)
+            if not result["ok"]:
+                lines.append("FAIL: the window is missing its pages, menus or "
+                             "shortcut keys")
+        except Exception:
+            lines.append("FAIL while inspecting the window:\n"
+                         + traceback.format_exc())
+        finally:
+            try:
+                frame.Close(True)
+            except Exception:
+                pass
+            app.ExitMainLoop()
+
+    app = wx.App(redirect=False)
+    try:
+        frame = MainFrame()
+        frame.Show()
+        wx.Yield()
+        wx.CallLater(1500, finish, frame, app)
+        app.MainLoop()
+    except Exception:
+        lines.append("FAIL while opening the window:\n" + traceback.format_exc())
+
+    (folder / "ui check.txt").write_text(
+        ("PASS" if result["ok"] else "FAIL") + "\n\n" + "\n".join(lines) + "\n",
+        encoding="utf-8")
+    return 0 if result["ok"] else 1
+
+
+
+
+class App(wx.App):
+    def OnInit(self):
+        frame = MainFrame()
+        frame.Show()
+        self.SetTopWindow(frame)
+        return True
+
+
+def _prepare_weasyprint_runtime() -> None:
+    """Point WeasyPrint at the Pango DLLs that travel with the .exe.
+
+    On Windows the Pango, Cairo, HarfBuzz and GLib libraries are native DLLs,
+    not pip packages. The build collects them next to the program (or inside
+    the one-file bundle), and WeasyPrint finds them through this variable.
+    """
+    if not sys.platform.startswith("win"):
+        return
+    if os.environ.get("WEASYPRINT_DLL_DIRECTORIES"):
+        return
+    candidates = []
+    if getattr(sys, "frozen", False):
+        candidates.append(Path(sys.executable).parent)
+        if hasattr(sys, "_MEIPASS"):
+            candidates.append(Path(getattr(sys, "_MEIPASS")))
+    candidates.append(Path(__file__).resolve().parent)
+    for folder in candidates:
+        if (folder / "libpango-1.0-0.dll").exists() or (folder / "libpango-1.0.dll").exists():
+            os.environ["WEASYPRINT_DLL_DIRECTORIES"] = str(folder)
+            return
+
+
+def main() -> int:
+    _prepare_weasyprint_runtime()
+
+    if "--uicheck" in sys.argv:
+        index = sys.argv.index("--uicheck")
+        target = sys.argv[index + 1] if len(sys.argv) > index + 1 else "."
+        return ui_check(target)
+
+    # Build check: "MarathiBookDesigner.exe --selftest <folder>" makes a sample
+    # book and exits without opening a window. The Windows build runs this
+    # before the .exe is published, so a broken build is never handed out.
+    if "--selftest" in sys.argv:
+        import selftest
+        index = sys.argv.index("--selftest")
+        target = sys.argv[index + 1] if len(sys.argv) > index + 1 else "."
+        return selftest.run(target)
+
+    app = App(redirect=False)
+    try:
+        app.MainLoop()
+    except Exception as error:      # pragma: no cover - last resort
+        write_crash(error)
+        raise
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
