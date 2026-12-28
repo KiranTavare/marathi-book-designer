@@ -19,6 +19,7 @@ from pathlib import Path
 
 import wx
 
+import a11y
 import announce
 import fonts
 import interior_weasy
@@ -213,6 +214,7 @@ class MainFrame(wx.Frame):
         panel = wx.Panel(self)
         outer = wx.BoxSizer(wx.VERTICAL)
         self.notebook = wx.Notebook(panel)
+        a11y.name_control(self.notebook, "Pages of the book")
         self.details_panel = ui_details.DetailsPanel(self.notebook, self)
         self.interior_panel = ui_interior.InteriorPanel(self.notebook, self)
         self.cover_panel = ui_cover.CoverPanel(self.notebook, self)
@@ -524,6 +526,10 @@ NEEDS_LABEL = (
     "ColourButton",
 )
 
+# Plain containers hold other controls and are never landed on by tabbing, so
+# they are listed in the report but are not required to carry a name.
+CONTAINERS = ("Panel", "StaticBox", "StatusBar", "ScrollBar")
+
 # wxWidgets gives every window a default name that is not words a person would
 # want read out, so a default name is never shown as if it were a label.
 DEFAULT_NAMES = {
@@ -561,11 +567,12 @@ def _collect_controls(window, out: list[str], unlabeled: list[str],
             name = ""
         if label:
             shown = label
+        elif kind in CONTAINERS:
+            shown = "(container, holds other controls)"
         elif name and name not in DEFAULT_NAMES:
             shown = f"(name only) {name}"
         else:
             shown = "(NO LABEL)"
-        if not label and kind in NEEDS_LABEL:
             unlabeled.append(f"{kind} with nothing to read: {name or 'no name'}")
         out.append("  " * depth + f"{kind}: {shown}")
         _collect_controls(child, out, unlabeled, depth + 1)
@@ -633,7 +640,8 @@ def ui_check(target: str = ".") -> int:
                 lines.append("controls with nothing for a screen reader to read:")
                 lines.extend("  " + item for item in unlabeled)
             else:
-                lines.append("every button and tick box has words a screen "
+                lines.append("every control a person can land on says what it "
+                             "is: no control is left without words a screen "
                              "reader can read")
             result["ok"] = (frame.notebook.GetPageCount() == 3
                             and frame.GetMenuBar() is not None

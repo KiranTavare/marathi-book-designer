@@ -11,6 +11,7 @@ import wx
 from wx.lib.scrolledpanel import ScrolledPanel
 
 import calculations as calc
+import a11y
 import colors as col
 import interior_weasy
 import project as proj
@@ -34,6 +35,7 @@ class InteriorPanel(ScrolledPanel):
 
         self.SetSizer(outer)
         self.SetupScrolling()
+        a11y.name_inner_fields(self)
         self.load()
 
     # ------------------------------------------------------------------ boxes

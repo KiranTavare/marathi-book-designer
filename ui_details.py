@@ -10,6 +10,8 @@ from __future__ import annotations
 import wx
 from wx.lib.scrolledpanel import ScrolledPanel
 
+import a11y
+
 FIELDS = [
     ("title", "Book title", False),
     ("subtitle", "Subtitle", False),
@@ -58,6 +60,7 @@ class DetailsPanel(ScrolledPanel):
 
         self.SetSizer(outer)
         self.SetupScrolling()
+        a11y.name_inner_fields(self)
         self.load()
 
     def load(self) -> None:

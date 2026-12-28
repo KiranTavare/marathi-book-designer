@@ -13,6 +13,7 @@ from typing import Optional
 
 import wx
 
+import a11y
 import colors as col
 import project as proj
 
@@ -68,6 +69,7 @@ class ColourDialog(wx.Dialog):
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(panel, 1, wx.EXPAND)
         self.SetSizer(sizer)
+        a11y.name_inner_fields(self)
         self.SetMinSize((520, 520))
         self.SetSize((540, 540))
 
@@ -184,6 +186,7 @@ class ContrastDialog(wx.Dialog):
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(panel, 1, wx.EXPAND)
         self.SetSizer(sizer)
+        a11y.name_inner_fields(self)
         self.SetMinSize((560, 420))
         self.SetSize((600, 460))
         self.check()
@@ -287,6 +290,7 @@ class SectionDialog(wx.Dialog):
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(panel, 1, wx.EXPAND)
         self.SetSizer(sizer)
+        a11y.name_inner_fields(self)
         self.SetMinSize((680, 600))
         self.SetSize((700, 620))
         self._load()
@@ -398,6 +402,7 @@ class ElementDialog(wx.Dialog):
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(panel, 1, wx.EXPAND)
         self.SetSizer(sizer)
+        a11y.name_inner_fields(self)
         self.SetMinSize((600, 620))
         self.SetSize((620, 640))
         self.label_field.SetFocus()
