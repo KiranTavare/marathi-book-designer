@@ -116,11 +116,16 @@ ways:
 **On a Windows machine you own**
 
 ```
-python -m pip install -r requirements.txt pyinstaller
+python -m pip install -r requirements.txt pyinstaller pefile
+python tools\collect_dlls.py C:\msys64\ucrt64\bin
 python -m PyInstaller --noconfirm book-designer.spec
 ```
 
 The result is `dist\MarathiBookDesigner.exe`, one file, around 60-90 MB.
+`collect_dlls.py` is the step that makes it self-contained: it copies the
+Pango DLLs, and everything those DLLs need, into `dlls/`, and the spec puts
+them inside the .exe. Without it the .exe would start and then fail the first
+time it tried to make a PDF.
 
 **With GitHub Actions, which needs no Windows machine**
 
@@ -166,9 +171,15 @@ The price is on the build, not on the user:
 - WeasyPrint needs Pango, Cairo, HarfBuzz and GLib as **native DLLs**. They are
   not pip packages. On Windows they come from the MSYS2 GTK runtime, which is
   what WeasyPrint's own Windows build uses, and the workflow installs them on
-  the runner and puts them on the path so PyInstaller collects them.
-- The program looks for those DLLs next to the .exe (or inside the one-file
-  bundle) and points WeasyPrint at them through `WEASYPRINT_DLL_DIRECTORIES`.
+  the runner.
+- WeasyPrint opens those DLLs at run time rather than importing them, so
+  PyInstaller cannot see them on its own. `tools/collect_dlls.py` follows their
+  imports and copies the whole set into `dlls/`, and the spec packs that folder
+  into the .exe.
+- Inside the .exe the DLLs sit next to the program's own files, and the runtime
+  hook hands that folder to Windows with `os.add_dll_directory`. WeasyPrint
+  skips its own version of that step when it notices it is frozen, which is why
+  the hook does it explicitly.
 - A one-file build of this stack is large, roughly 150 to 250 MB, and the first
   start takes a few seconds while the bundle unpacks itself. The user still
   installs nothing: no Python, no GTK, no Ghostscript.
@@ -209,6 +220,7 @@ The price is on the build, not on the user:
 | `summary.py` | the cover summary text |
 | `fonts.py` | finds and registers the Devanagari fonts |
 | `selftest.py` | builds a sample book and checks both PDFs |
+| `tools/collect_dlls.py` | copies the Pango DLLs the .exe must carry |
 | `assets/fonts/` | Noto Serif and Noto Sans Devanagari, regular and bold |
 | `book-designer.spec` | PyInstaller recipe |
 | `.github/workflows/build-exe.yml` | the Windows build |

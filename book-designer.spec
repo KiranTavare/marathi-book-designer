@@ -13,10 +13,16 @@ installs). On PyInstaller 5 the same file works, because the cipher argument
 was optional there too.
 """
 
+import glob
+
 a = Analysis(
     ['main.py'],
     pathex=[],
-    binaries=[],
+    # WeasyPrint opens Pango, HarfBuzz and Fontconfig with dlopen, so
+    # PyInstaller cannot find them by following imports. tools/collect_dlls.py
+    # copies them (and everything they need) into dlls/ first, and they travel
+    # inside the .exe from there.
+    binaries=[(path, '.') for path in sorted(glob.glob('dlls/*.dll'))],
     datas=[('assets/fonts', 'assets/fonts')],
     # WeasyPrint loads Pango, Cairo and HarfBuzz from DLLs that pip does not
     # install; on Windows they come from the MSYS2 GTK runtime. The build

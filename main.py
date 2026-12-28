@@ -618,11 +618,11 @@ def _prepare_weasyprint_runtime() -> None:
 
     On Windows the Pango, Cairo, HarfBuzz and GLib libraries are native DLLs,
     not pip packages. The build collects them next to the program (or inside
-    the one-file bundle), and WeasyPrint finds them through this variable.
+    the one-file bundle). WeasyPrint only reads WEASYPRINT_DLL_DIRECTORIES when
+    it is not frozen, so the folder is also handed straight to Windows with
+    os.add_dll_directory, which is what actually makes the DLLs load.
     """
     if not sys.platform.startswith("win"):
-        return
-    if os.environ.get("WEASYPRINT_DLL_DIRECTORIES"):
         return
     candidates = []
     if getattr(sys, "frozen", False):
@@ -632,7 +632,12 @@ def _prepare_weasyprint_runtime() -> None:
     candidates.append(Path(__file__).resolve().parent)
     for folder in candidates:
         if (folder / "libpango-1.0-0.dll").exists() or (folder / "libpango-1.0.dll").exists():
-            os.environ["WEASYPRINT_DLL_DIRECTORIES"] = str(folder)
+            os.environ.setdefault("WEASYPRINT_DLL_DIRECTORIES", str(folder))
+            if hasattr(os, "add_dll_directory"):
+                try:
+                    os.add_dll_directory(str(folder))
+                except OSError:
+                    pass
             return
 
 
