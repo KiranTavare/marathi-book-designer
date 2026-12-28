@@ -86,24 +86,42 @@ jobs:
       - name: Build the single .exe
         run: python -m PyInstaller --noconfirm book-designer.spec
 
+      # A windowed program has no console, and PowerShell does not wait for one
+      # when it is started with &, so the exit code has to be collected through
+      # Start-Process -Wait. Without that the step read an empty $LASTEXITCODE
+      # and failed a run whose self test had actually passed.
       - name: Check the .exe itself makes both PDFs
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path sample | Out-Null
-          & ".\dist\MarathiBookDesigner.exe" --selftest "$PWD\sample"
-          $code = $LASTEXITCODE
+          $out = Join-Path $PWD 'selftest out.txt'
+          $err = Join-Path $PWD 'selftest err.txt'
+          $process = Start-Process -FilePath ".\dist\MarathiBookDesigner.exe" `
+            -ArgumentList @('--selftest', (Join-Path $PWD 'sample')) `
+            -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          Get-Content $out -ErrorAction SilentlyContinue
+          Get-Content $err -ErrorAction SilentlyContinue
           Get-ChildItem sample | Format-Table Name, Length
           if (Test-Path "sample\selftest result.txt") { Get-Content "sample\selftest result.txt" }
-          if ($code -ne 0) { throw "The built program failed its self test (exit $code)" }
+          if ($process.ExitCode -ne 0) {
+            throw "The built program failed its self test (exit $($process.ExitCode))"
+          }
+          if (-not (Select-String -Path $out -Pattern '^PASS' -Quiet -ErrorAction SilentlyContinue)) {
+            throw "The built program exited without saying PASS, so the self test cannot be trusted"
+          }
 
       - name: Check the .exe opens its window, and that the labels are there
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path uicheck | Out-Null
-          & ".\dist\MarathiBookDesigner.exe" --uicheck "$PWD\uicheck"
-          $code = $LASTEXITCODE
+          $process = Start-Process -FilePath ".\dist\MarathiBookDesigner.exe" `
+            -ArgumentList @('--uicheck', (Join-Path $PWD 'uicheck')) `
+            -Wait -PassThru
           if (Test-Path "uicheck\ui check.txt") { Get-Content "uicheck\ui check.txt" }
-          if ($code -ne 0) { throw "The built program did not open its window (exit $code)" }
+          else { throw "The built program did not write its window report, so its window did not open" }
+          if ($process.ExitCode -ne 0) {
+            throw "The built program did not open its window (exit $($process.ExitCode))"
+          }
 
       - name: Keep the sample PDFs, as proof the build works
         uses: actions/upload-artifact@v4
