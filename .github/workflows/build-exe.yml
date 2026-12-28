@@ -1,6 +1,6 @@
 name: Build the Windows program
 
-# Builds MarathiBookDesigner.exe on a Windows runner, runs the finished exe's
+# Builds Naynit Book Studio.exe on a Windows runner, runs the finished exe's
 # own self test (which makes a 97 page sample book and both PDFs), and only
 # then publishes it. A bundle that will not start fails the build instead of
 # reaching anyone.
@@ -84,7 +84,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "The source cannot build a book (exit $LASTEXITCODE)" }
 
       - name: Build the single .exe
-        run: python -m PyInstaller --noconfirm book-designer.spec
+        run: python -m PyInstaller --noconfirm naynit-book-studio.spec
 
       # A windowed program has no console, and PowerShell does not wait for one
       # when it is started with &, so the exit code has to be collected through
@@ -96,7 +96,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path sample | Out-Null
           $out = Join-Path $PWD 'selftest out.txt'
           $err = Join-Path $PWD 'selftest err.txt'
-          $process = Start-Process -FilePath ".\dist\MarathiBookDesigner.exe" `
+          $process = Start-Process -FilePath ".\dist\Naynit Book Studio.exe" `
             -ArgumentList @('--selftest', (Join-Path $PWD 'sample')) `
             -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
           Get-Content $out -ErrorAction SilentlyContinue
@@ -114,7 +114,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path uicheck | Out-Null
-          $process = Start-Process -FilePath ".\dist\MarathiBookDesigner.exe" `
+          $process = Start-Process -FilePath ".\dist\Naynit Book Studio.exe" `
             -ArgumentList @('--uicheck', (Join-Path $PWD 'uicheck')) `
             -Wait -PassThru
           if (Test-Path "uicheck\ui check.txt") { Get-Content "uicheck\ui check.txt" }
@@ -135,15 +135,20 @@ jobs:
       - name: Keep the .exe
         uses: actions/upload-artifact@v4
         with:
-          name: MarathiBookDesigner-windows
-          path: dist/MarathiBookDesigner.exe
+          name: NaynitBookStudio-windows
+          path: "dist/Naynit Book Studio.exe"
 
       - name: Attach the .exe to a release, so it can be downloaded without signing in
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/MarathiBookDesigner.exe
+          name: Naynit Book Studio 1.0
+          files: "dist/Naynit Book Studio.exe"
           body: |
-            Marathi Book Designer, built automatically from this tag.
-            Download MarathiBookDesigner.exe and run it. Nothing else is needed.
+            Naynit Book Studio, built automatically from this tag.
+            Download "Naynit Book Studio.exe" and run it. Nothing else is needed.
             The first start takes a few seconds while the file unpacks itself.
+
+            This is the first version: the Marathi book inside and the full wrap
+            cover, both written as print ready CMYK PDFs. It needs no Python, no
+            fonts and no other software on the machine.

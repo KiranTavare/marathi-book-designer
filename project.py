@@ -374,9 +374,9 @@ def default_sections() -> list[Section]:
 def autosave_path() -> Path:
     base = os.environ.get("APPDATA")
     if base:
-        folder = Path(base) / "MarathiBookDesigner"
+        folder = Path(base) / "NaynitBookStudio"
     else:
-        folder = Path.home() / ".marathi-book-designer"
+        folder = Path.home() / ".naynit-book-studio"
     return folder / "autosave.json"
 
 
@@ -423,7 +423,7 @@ class Project:
     def to_dict(self) -> dict:
         return {
             "schema": SCHEMA_VERSION,
-            "app": "Marathi Book Designer",
+            "app": "Naynit Book Studio",
             "details": self.details.to_dict(),
             "interior": self.interior.to_dict(),
             "cover": self.cover.to_dict(),

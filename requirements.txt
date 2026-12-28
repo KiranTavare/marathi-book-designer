@@ -1,4 +1,4 @@
-# Marathi Book Designer -- Python packages
+# Naynit Book Studio -- Python packages
 # Python 3.12 is what the Windows build uses (WeasyPrint 70 needs 3.11 or newer).
 
 wxPython>=4.2.2,<5        # the window, built on native Windows controls

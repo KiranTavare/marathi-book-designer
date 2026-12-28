@@ -7,11 +7,11 @@ There is nothing to install. The program is one file.
 
 1. DOWNLOAD IT
 --------------
-Download MarathiBookDesigner.exe from the link you were given.
+Download Naynit Book Studio.exe from the link you were given.
 
 If you build it yourself with GitHub, the file is in the Actions tab of the
 repository: open the finished run, then Artifacts, then
-MarathiBookDesigner-windows. If it was published as a release, the .exe is
+NaynitBookStudio-windows. If it was published as a release, the .exe is
 attached to the release and needs no sign-in.
 
 Size: about 60 to 90 MB. That is normal; the Marathi fonts are inside the file.
@@ -21,7 +21,7 @@ Size: about 60 to 90 MB. That is normal; the Marathi fonts are inside the file.
 -----------------------------
 Move the file out of Downloads and into a folder you keep, for example:
 
-    Documents\Marathi Book Designer\MarathiBookDesigner.exe
+    Documents\Naynit Book Studio\Naynit Book Studio.exe
 
 You can make a desktop shortcut with Alt+F10 or the context menu key, then
 Enter, then "Create shortcut".
@@ -36,7 +36,7 @@ the file is not signed with a paid certificate, not because anything is wrong
 with it. Press Tab to "More info", press Enter, then Tab to "Run anyway" and
 press Enter. It will not ask again.
 
-The window opens with the title "Marathi Book Designer". NVDA will say the
+The window opens with the title "Naynit Book Studio". NVDA will say the
 window name and the first control.
 
 
@@ -84,12 +84,12 @@ whole book, and you can open it again with Ctrl+O.
 
 Every two minutes, and when you close the window, the work is also saved to:
 
-    %APPDATA%\MarathiBookDesigner\autosave.json
+    %APPDATA%\NaynitBookStudio\autosave.json
 
 The next time you start the program it reopens that book. If something ever
 goes wrong, the details are written to:
 
-    %APPDATA%\MarathiBookDesigner\log.txt
+    %APPDATA%\NaynitBookStudio\log.txt
 
 
 6. THINGS THE PRESS WILL ASK YOU ABOUT
@@ -126,4 +126,4 @@ and which screen reader connection it found.
 - Windows may have quarantined it. Check Windows Security, Virus and threat
   protection, Protection history, and allow the file if it is listed there.
 - If a window opens and closes at once, look in
-  %APPDATA%\MarathiBookDesigner\log.txt for the reason.
+  %APPDATA%\NaynitBookStudio\log.txt for the reason.

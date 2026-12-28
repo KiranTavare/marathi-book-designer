@@ -1,4 +1,4 @@
-# Marathi Book Designer
+# Naynit Book Studio
 
 An offline Windows program for setting the inside of a Marathi book and
 designing its full-wrap cover, then writing both as print-ready CMYK PDFs. It is
@@ -103,7 +103,7 @@ python main.py
 without opening a window. That is also how the Windows build checks itself:
 
 ```
-MarathiBookDesigner.exe --selftest <folder>
+Naynit Book Studio.exe --selftest <folder>
 ```
 
 ---
@@ -118,10 +118,10 @@ ways:
 ```
 python -m pip install -r requirements.txt pyinstaller pefile
 python tools\collect_dlls.py C:\msys64\ucrt64\bin
-python -m PyInstaller --noconfirm book-designer.spec
+python -m PyInstaller --noconfirm naynit-book-studio.spec
 ```
 
-The result is `dist\MarathiBookDesigner.exe`, one file, around 60-90 MB.
+The result is `dist\Naynit Book Studio.exe`, one file, around 60-90 MB.
 `collect_dlls.py` is the step that makes it self-contained: it copies the
 Pango DLLs, and everything those DLLs need, into `dlls/`, and the spec puts
 them inside the .exe. Without it the .exe would start and then fail the first
@@ -133,7 +133,7 @@ time it tried to make a PDF.
 self test on the finished .exe, and then:
 
 - keeps the .exe as a downloadable artifact of the run (Actions tab, the run,
-  Artifacts, `MarathiBookDesigner-windows`); artifacts need you to be signed in
+  Artifacts, `NaynitBookStudio-windows`); artifacts need you to be signed in
   to GitHub;
 - if you pushed a tag such as `v1.0`, also attaches the .exe to a GitHub
   Release, which anyone can download without signing in.
@@ -222,7 +222,7 @@ The price is on the build, not on the user:
 | `selftest.py` | builds a sample book and checks both PDFs |
 | `tools/collect_dlls.py` | copies the Pango DLLs the .exe must carry |
 | `assets/fonts/` | Noto Serif and Noto Sans Devanagari, regular and bold |
-| `book-designer.spec` | PyInstaller recipe |
+| `naynit-book-studio.spec` | PyInstaller recipe |
 | `.github/workflows/build-exe.yml` | the Windows build |
 
 The fonts are Noto, by Google, under the SIL Open Font Licence, which allows

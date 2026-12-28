@@ -1,5 +1,5 @@
 """
-main.py -- Marathi Book Designer.
+main.py -- Naynit Book Studio.
 
 An offline Windows program for setting the inside of a Marathi book and
 designing its full-wrap cover, built to be driven entirely from the keyboard by
@@ -30,7 +30,7 @@ import ui_details
 import ui_dialogs
 import ui_interior
 
-APP_NAME = "Marathi Book Designer"
+APP_NAME = "Naynit Book Studio"
 
 # Menu command ids
 ID_NEW = wx.ID_NEW
@@ -83,7 +83,7 @@ SHORTCUTS: list[tuple[str, int, int, str]] = [
 
 def log_path() -> Path:
     base = os.environ.get("APPDATA") or str(Path.home())
-    folder = Path(base) / "MarathiBookDesigner"
+    folder = Path(base) / "NaynitBookStudio"
     folder.mkdir(parents=True, exist_ok=True)
     return folder / "log.txt"
 
@@ -714,7 +714,7 @@ def main() -> int:
         target = sys.argv[index + 1] if len(sys.argv) > index + 1 else "."
         return ui_check(target)
 
-    # Build check: "MarathiBookDesigner.exe --selftest <folder>" makes a sample
+    # Build check: "Naynit Book Studio.exe --selftest <folder>" makes a sample
     # book and exits without opening a window. The Windows build runs this
     # before the .exe is published, so a broken build is never handed out.
     if "--selftest" in sys.argv:
