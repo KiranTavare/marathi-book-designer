@@ -58,7 +58,8 @@ def _element_prefix(element) -> str:
                             if ch.isalnum())[:12] or "Elem"
 
 
-def _element_html(element: proj.CoverElement, geometry: calc.CoverGeometry) -> str:
+def _element_html(element: proj.CoverElement, geometry: calc.CoverGeometry,
+                  page_colour: Optional[dict] = None) -> str:
     if not element.visible:
         return ""
     left = element.abs_x_mm(geometry)
@@ -81,8 +82,11 @@ def _element_html(element: proj.CoverElement, geometry: calc.CoverGeometry) -> s
     if element.kind == "image":
         # The picture is prepared as a print-ready CMYK JPEG first, so what goes
         # into the PDF is exactly what the press gets, with no RGB anywhere.
-        path = image_ops.processed_path(element)
+        path = image_ops.processed_path(element, page_colour)
         if path is not None:
+            # No placeholder grey behind a real picture: a fraction of a
+            # millimetre of it can show at the edge, and it would print.
+            style.insert(0, "background: transparent")
             return (f'<div class="picture" style="{"; ".join(style)}">'
                     f'<img src="{path.resolve().as_uri()}" '
                     'style="width: 100%; height: 100%; object-fit: fill;">'
@@ -236,7 +240,8 @@ def _barcode_html(project: proj.Project, geometry: calc.CoverGeometry) -> str:
 
 def build_cover_html(project: proj.Project) -> str:
     geometry = project.geometry()
-    body = "".join(_element_html(element, geometry)
+    page_colour = project.cover.background
+    body = "".join(_element_html(element, geometry, page_colour)
                    for element in project.cover.elements)
     body += _strokes_html(project, geometry)
     css = f"""

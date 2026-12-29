@@ -480,7 +480,8 @@ class CoverPanel(ScrolledPanel):
                 ("saturation", "Saturation, per cent", -100, 100, 0),
                 ("blur_mm", "Blur, millimetres", 0, 20, 1),
                 ("overlay_pct", "Colour overlay strength, per cent", 0, 100, 0),
-                ("bg_tolerance", "Background removal tolerance, per cent", 0, 100, 0)):
+                ("bg_tolerance", "Background removal tolerance, per cent", 0, 100, 0),
+                ("edge_fade_pct", "Fade the picture's edges into the background, per cent", 0, 50, 0)):
             spin = wx.SpinCtrlDouble(self, min=low, max=high, inc=1, initial=0)
             spin.SetDigits(digits)
             spin.SetName(label)

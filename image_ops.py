@@ -25,7 +25,7 @@ import tempfile
 from pathlib import Path
 from typing import Optional
 
-from PIL import Image, ImageEnhance, ImageFilter
+from PIL import Image, ImageChops, ImageEnhance, ImageFilter
 
 import colors as col
 
@@ -41,7 +41,45 @@ def _cache_folder() -> Path:
     return folder
 
 
-def _fingerprint(element) -> str:
+def _backdrop_cmyk(backdrop) -> tuple[int, int, int, int]:
+    """The cover's own colour, as CMYK, for a picture to melt into."""
+    if not backdrop:
+        return (0, 0, 0, 0)
+    cyan, magenta, yellow, black = col.as_cmyk(backdrop)
+    return tuple(int(round(max(0.0, min(100.0, value)) * 2.55))
+                 for value in (cyan, magenta, yellow, black))
+
+
+def _edge_fade_mask(size: tuple[int, int], percent: float):
+    """A mask that is solid in the middle and clear at every edge.
+
+    The percentage is how far the fade reaches in from each side, measured
+    against that side's own length, so a tall picture fades the same distance
+    all the way round instead of in a lopsided way.
+    """
+    width, height = size
+    amount = max(0.0, min(50.0, float(percent))) / 100.0
+    if amount <= 0:
+        return None
+
+    def ramp(length: int, reach: int) -> list[int]:
+        values = [255] * length
+        for index in range(min(reach, length // 2)):
+            step = (index + 0.5) / reach
+            level = int(round(255 * (step * step * (3 - 2 * step))))
+            values[index] = level
+            values[length - 1 - index] = level
+        return values
+
+    across = Image.new("L", (width, 1))
+    across.putdata(ramp(width, max(1, int(round(width * amount)))))
+    down = Image.new("L", (1, height))
+    down.putdata(ramp(height, max(1, int(round(height * amount)))))
+    return ImageChops.multiply(across.resize((width, height)),
+                               down.resize((width, height)))
+
+
+def _fingerprint(element, backdrop=None) -> str:
     try:
         stat = os.stat(element.image_path)
         stamp = f"{stat.st_mtime_ns}:{stat.st_size}"
@@ -56,6 +94,8 @@ def _fingerprint(element) -> str:
         f"{element.blur_mm:g}",
         str(element.overlay_color), f"{element.overlay_pct:g}",
         str(element.bg_color), f"{element.bg_tolerance:g}",
+        f"{getattr(element, 'edge_fade_pct', 0):g}",
+        ",".join(str(part) for part in _backdrop_cmyk(backdrop)),
     ]
     return hashlib.sha1("|".join(bits).encode("utf-8")).hexdigest()[:16]
 
@@ -139,14 +179,19 @@ def _apply_overlay(image: Image.Image, colour: dict, percent: float) -> Image.Im
     return Image.blend(base, tint, amount)
 
 
-def processed_path(element) -> Optional[Path]:
-    """The print-ready CMYK JPEG for this picture, or None if there is none."""
+def processed_path(element, backdrop=None) -> Optional[Path]:
+    """The print-ready CMYK JPEG for this picture, or None if there is none.
+
+    ``backdrop`` is the cover's background colour. A picture whose edges are
+    faded, or whose background has been knocked out, is laid onto that colour
+    rather than onto white, so it becomes part of the page.
+    """
     if not element.image_path:
         return None
     source = Path(element.image_path)
     if not source.exists():
         return None
-    target = _cache_folder() / f"{_fingerprint(element)}.jpg"
+    target = _cache_folder() / f"{_fingerprint(element, backdrop)}.jpg"
     if target.exists():
         return target
 
@@ -180,12 +225,22 @@ def processed_path(element) -> Optional[Path]:
                                    element.overlay_pct)
 
         if image.mode == "RGBA":
-            # Transparent areas become paper white rather than black when the
-            # file is flattened into CMYK.
-            backdrop = Image.new("RGB", image.size, (255, 255, 255))
-            backdrop.paste(image, mask=image.getchannel("A"))
-            image = backdrop
-        image = image.convert("CMYK")
+            # Transparent areas become the page colour when one is known, and
+            # paper white when it is not, so nothing goes black on the way
+            # into CMYK.
+            alpha = image.getchannel("A")
+            image = image.convert("RGB").convert("CMYK")
+            page = Image.new("CMYK", image.size, _backdrop_cmyk(backdrop))
+            image = Image.composite(image, page, alpha)
+        else:
+            image = image.convert("CMYK")
+
+        fade = getattr(element, "edge_fade_pct", 0)
+        if fade and fade > 0:
+            mask = _edge_fade_mask(image.size, fade)
+            if mask is not None:
+                page = Image.new("CMYK", image.size, _backdrop_cmyk(backdrop))
+                image = Image.composite(image, page, mask)
 
         # Bigger than any cover needs, but kept sane: a 300 dpi full wrap at the
         # largest trim is about 3800 pixels across.
@@ -232,5 +287,8 @@ def describe(element) -> str:
     if element.overlay_color and element.overlay_pct:
         bits.append(f"{element.overlay_pct:g} per cent "
                     f"{col.name_of(element.overlay_color)} laid over it")
+    fade = getattr(element, "edge_fade_pct", 0)
+    if fade:
+        bits.append(f"edges faded into the background by {fade:g} per cent")
     bits.append(f"placed {element.w_mm:g} by {element.h_mm:g} millimetres")
     return ", ".join(bits) + "."

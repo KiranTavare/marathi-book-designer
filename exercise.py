@@ -209,6 +209,37 @@ def exercise_pictures(folder: Path) -> None:
         "print-ready file")
 
 
+def exercise_edge_fade(folder: Path) -> None:
+    """A picture's edges can melt into the cover's own colour."""
+    picture = make_picture(folder)
+    page = col.make_color("Rich Black")
+    plain = proj.CoverElement(kind="image", image_path=str(picture))
+    faded = proj.CoverElement(kind="image", image_path=str(picture),
+                              edge_fade_pct=25)
+    hard = image_ops.processed_path(plain, page)
+    soft = image_ops.processed_path(faded, page)
+    check(hard is not None and soft is not None and hard != soft,
+          "the edge fade did not change the prepared picture")
+    if soft:
+        from PIL import Image
+        with Image.open(soft) as prepared:
+            check(prepared.mode == "CMYK",
+                  f"the faded picture is {prepared.mode}, not CMYK")
+            corner = prepared.getpixel((2, 2))
+            middle = prepared.getpixel((prepared.width // 2,
+                                        prepared.height // 2))
+        wanted = image_ops._backdrop_cmyk(page)
+        check(all(abs(corner[i] - wanted[i]) <= 24 for i in range(4)),
+              f"the faded corner {corner} is not the cover colour {wanted}")
+        check(sum(abs(corner[i] - middle[i]) for i in range(3)) > 30,
+              "the middle of the picture faded away too")
+    check("edges faded" in image_ops.describe(faded),
+          "the picture description does not mention the faded edges")
+    check("edges faded" not in image_ops.describe(plain),
+          "an unfaded picture claims its edges are faded")
+    say("pictures: a picture's edges can be faded into the cover's own colour")
+
+
 def exercise_layers() -> None:
     p = sample_project()
     a = proj.CoverElement(kind="text", label="A", text="first")
@@ -373,6 +404,7 @@ def run(folder: str | Path = ".") -> int:
         exercise_round_trip(base)
         exercise_exports(base)
         exercise_pictures(base)
+        exercise_edge_fade(base)
         exercise_layers()
         exercise_brush()
         exercise_fonts()

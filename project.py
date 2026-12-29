@@ -287,6 +287,10 @@ class CoverElement:
     overlay_pct: float = 0.0
     bg_color: Optional[dict] = None
     bg_tolerance: float = 0.0
+    # Soft edges: the picture's border dissolves into the cover's own
+    # background colour, so it reads as light on the page rather than a
+    # photograph sitting in a box. Zero means a hard edge, as before.
+    edge_fade_pct: float = 0.0
 
     # -- shapes -------------------------------------------------------------
     # kind == "shape": a filled rectangle, an ellipse, or a line of the chosen
@@ -374,6 +378,7 @@ class CoverElement:
             overlay_pct=_num(data.get("overlay_pct"), 0),
             bg_color=data.get("bg_color"),
             bg_tolerance=_num(data.get("bg_tolerance"), 0),
+            edge_fade_pct=_num(data.get("edge_fade_pct"), 0),
             shape=_text(data.get("shape"), "rectangle"),
             line_width_mm=_num(data.get("line_width_mm"), 1),
             letter_spacing_pt=_num(data.get("letter_spacing_pt"), 0),

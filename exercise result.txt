@@ -2,8 +2,9 @@ PASS
 
 library: create, list, rename and delete all behave
 project file: every setting survives a save and reopen
-exports: interior 13 pages, 13 CMYK operations; cover 303.3 by 216.0 mm, 17 CMYK operations
+exports: interior 13 pages, 13 CMYK operations; cover 303.3 by 216.0 mm, 16 CMYK operations
 pictures: crop, brightness, contrast and background removal produce a print-ready file
+pictures: a picture's edges can be faded into the cover's own colour
 layers: the list order decides what covers what
 brush: 98 marks drawn, undo leaves 73
 fonts: all 10 families are used by both exporters
