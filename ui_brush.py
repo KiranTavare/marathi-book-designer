@@ -17,15 +17,21 @@ import wx
 
 import colors as col
 
+CANVAS_NAME = "Drawing area, mouse only: draw on the cover here"
 
-class BrushCanvas(wx.Panel):
+
+class BrushCanvas(wx.Control):
     """A small picture of the cover that you can draw on with the mouse."""
 
     def __init__(self, parent, frame, width: int = 560, height: int = 400):
+        # A wx.Control rather than a bare panel, so the name below reaches
+        # Windows as the control's accessible name and a screen reader can
+        # land on it and hear what it is.
         super().__init__(parent, size=(width, height),
                          style=wx.FULL_REPAINT_ON_RESIZE)
         self.frame = frame
-        self.SetName("Drawing area, use the mouse to draw")
+        self.SetName(CANVAS_NAME)
+        self.SetLabel(CANVAS_NAME)
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         self._drawing = False
         self._last_point = None

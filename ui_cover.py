@@ -718,12 +718,18 @@ class CoverPanel(ScrolledPanel):
 
         self.brush_hint = wx.StaticText(
             self,
-            label="Draw with the mouse in the box below. The strokes are saved "
-                  "with the book and printed on the cover.")
-        self.brush_hint.SetName("How to use the brush")
+            label="Drawing: nothing drawn yet. Draw with the mouse in the "
+                  "box below; the strokes are saved with the book and "
+                  "printed on the cover.")
+        self.brush_hint.SetName("Drawing, how many strokes there are")
         box.Add(self.brush_hint, 0, wx.LEFT | wx.BOTTOM, 6)
 
+        heading = wx.StaticText(self, label=ui_brush.CANVAS_NAME)
+        heading.SetName("Drawing area heading")
+        box.Add(heading, 0, wx.LEFT | wx.TOP, 6)
         self.canvas = ui_brush.BrushCanvas(self, self.frame)
+        self.canvas.SetName(ui_brush.CANVAS_NAME)
+        self.canvas.SetLabel(ui_brush.CANVAS_NAME)
         box.Add(self.canvas, 0, wx.ALL, 6)
         return box
 
@@ -766,6 +772,19 @@ class CoverPanel(ScrolledPanel):
     def refresh_canvas(self) -> None:
         if getattr(self, "canvas", None) is not None:
             self.canvas.Refresh()
+        if getattr(self, "brush_hint", None) is not None:
+            strokes = len(self.frame.project.cover.strokes or [])
+            if not strokes:
+                words = "nothing drawn yet"
+            elif strokes == 1:
+                words = "1 stroke"
+            else:
+                words = f"{strokes} strokes"
+            self.brush_hint.SetLabel(
+                f"Drawing: {words}. Draw with the mouse in the box below; "
+                "the strokes are saved with the book and printed on the "
+                "cover.")
+            self.brush_hint.Layout()
 
     def _show_layer(self, element) -> None:
         """Put the chosen element's place in the stack into the layer box."""
