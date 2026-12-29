@@ -388,13 +388,17 @@ class Project:
                  cover: Optional[CoverSettings] = None,
                  sections: Optional[list[Section]] = None,
                  measured_pages: int = 0,
-                 notes: str = ""):
+                 notes: str = "",
+                 book_id: str = "",
+                 book_name: str = ""):
         self.details = details or BookDetails()
         self.interior = interior or InteriorSettings()
         self.cover = cover or CoverSettings()
         self.sections = sections if sections is not None else default_sections()
         self.measured_pages = int(measured_pages or 0)
         self.notes = notes or ""
+        self.book_id = book_id or ""
+        self.book_name = book_name or ""
 
     # -- construction -------------------------------------------------------
     @classmethod
@@ -413,6 +417,8 @@ class Project:
             sections=[Section.from_dict(s) for s in (data.get("sections") or [])],
             measured_pages=int(_num(data.get("measured_pages"), 0)),
             notes=_text(data.get("notes")),
+            book_id=_text(data.get("id")),
+            book_name=_text(data.get("name")),
         )
         if not project.sections:
             project.sections = default_sections()
@@ -424,6 +430,8 @@ class Project:
         return {
             "schema": SCHEMA_VERSION,
             "app": "Naynit Book Studio",
+            "id": self.book_id,
+            "name": self.book_name,
             "details": self.details.to_dict(),
             "interior": self.interior.to_dict(),
             "cover": self.cover.to_dict(),

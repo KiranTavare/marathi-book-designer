@@ -26,6 +26,7 @@ import interior_weasy
 import pdf_engine
 import project as proj
 import summary
+import store as library
 import ui_cover
 import ui_details
 import ui_dialogs
@@ -41,6 +42,10 @@ ID_SAVE_AS = wx.ID_SAVEAS
 ID_EXIT = wx.ID_EXIT
 ID_EXPORT_INTERIOR = wx.NewIdRef()
 ID_EXPORT_COVER = wx.NewIdRef()
+ID_RENAME_BOOK = wx.NewIdRef()
+ID_DELETE_BOOK = wx.NewIdRef()
+ID_EXPORT_PROJECT = wx.NewIdRef()
+ID_IMPORT_PROJECT = wx.NewIdRef()
 ID_ADD_SECTION = wx.NewIdRef()
 ID_ADD_ELEMENT = wx.NewIdRef()
 ID_DELETE_SELECTED = wx.NewIdRef()
@@ -57,10 +62,15 @@ ID_ABOUT = wx.NewIdRef()
 
 SHORTCUTS: list[tuple[str, int, int, str]] = [
     ("Ctrl+N", wx.ACCEL_CTRL, ID_NEW, "New book"),
-    ("Ctrl+O", wx.ACCEL_CTRL, ID_OPEN, "Open a saved book"),
-    ("Ctrl+S", wx.ACCEL_CTRL, ID_SAVE, "Save the book"),
-    ("Ctrl+Shift+S", wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ID_SAVE_AS,
-     "Save the book under a new name"),
+    ("Ctrl+O", wx.ACCEL_CTRL, ID_OPEN, "Open a book from your library"),
+    ("Ctrl+S", wx.ACCEL_CTRL, ID_SAVE, "Save the book inside the program"),
+    ("Ctrl+Shift+S", wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ID_EXPORT_PROJECT,
+     "Save a copy of the book as a file"),
+    ("Ctrl+Shift+O", wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ID_IMPORT_PROJECT,
+     "Open a book from a file"),
+    ("F3", wx.ACCEL_NORMAL, ID_RENAME_BOOK, "Rename this book"),
+    ("Ctrl+Shift+Delete", wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ID_DELETE_BOOK,
+     "Delete this book from the program"),
     ("Ctrl+E", wx.ACCEL_CTRL, ID_EXPORT_INTERIOR, "Export the interior PDF"),
     ("Ctrl+Shift+E", wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ID_EXPORT_COVER,
      "Export the cover PDF"),
@@ -99,10 +109,11 @@ def write_crash(error: BaseException) -> Path:
 
 
 class MainFrame(wx.Frame):
-    def __init__(self):
+    def __init__(self, open_library_at_start: bool = True):
         super().__init__(None, title=APP_NAME, size=(1060, 780))
+        self.store = library.ProjectStore()
+        self.open_library_at_start = open_library_at_start
         self.project = proj.Project.default()
-        self.project_path: Path | None = None
         self.dirty = False
         self.last_dir = str(Path.home())
 
@@ -123,6 +134,11 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_CLOSE, self._on_close)
 
         self._restore_session()
+        # The books are the first thing he meets, but only once the window is
+        # really up: a dialog opened from inside a constructor has no parent to
+        # sit on yet.
+        if self.open_library_at_start and self.store.list():
+            wx.CallLater(300, self.show_library)
         self.announce(
             f"{APP_NAME} ready. {self.project.book_title()}. "
             f"Press F1 for the list of shortcut keys.", interrupt=True)
@@ -132,7 +148,7 @@ class MainFrame(wx.Frame):
         key = keys.split("+")[-1]
         special = {"Delete": wx.WXK_DELETE, "Up": wx.WXK_UP, "Down": wx.WXK_DOWN,
                    "Left": wx.WXK_LEFT, "Right": wx.WXK_RIGHT,
-                   "F1": wx.WXK_F1, "F2": wx.WXK_F2}
+                   "F1": wx.WXK_F1, "F2": wx.WXK_F2, "F3": wx.WXK_F3}
         if key in special:
             return special[key]
         return ord(key.upper())
@@ -144,7 +160,14 @@ class MainFrame(wx.Frame):
         file_menu.Append(ID_NEW, "New book\tCtrl+N")
         file_menu.Append(ID_OPEN, "Open book...\tCtrl+O")
         file_menu.Append(ID_SAVE, "Save book\tCtrl+S")
-        file_menu.Append(ID_SAVE_AS, "Save book as...\tCtrl+Shift+S")
+        file_menu.Append(ID_RENAME_BOOK, "Rename book...\tF3")
+        file_menu.Append(ID_DELETE_BOOK,
+                         "Delete book...\tCtrl+Shift+Delete")
+        file_menu.AppendSeparator()
+        file_menu.Append(ID_EXPORT_PROJECT,
+                         "Save a copy as a file...\tCtrl+Shift+S")
+        file_menu.Append(ID_IMPORT_PROJECT,
+                         "Open a book from a file...\tCtrl+Shift+O")
         file_menu.AppendSeparator()
         file_menu.Append(ID_EXPORT_INTERIOR, "Export interior PDF...\tCtrl+E")
         file_menu.Append(ID_EXPORT_COVER, "Export cover PDF...\tCtrl+Shift+E")
@@ -183,7 +206,14 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_MENU, lambda event: self.new_book(), id=ID_NEW)
         self.Bind(wx.EVT_MENU, lambda event: self.open_book(), id=ID_OPEN)
         self.Bind(wx.EVT_MENU, lambda event: self.save_book(), id=ID_SAVE)
-        self.Bind(wx.EVT_MENU, lambda event: self.save_book(True), id=ID_SAVE_AS)
+        self.Bind(wx.EVT_MENU, lambda event: self.rename_book(),
+                  id=ID_RENAME_BOOK)
+        self.Bind(wx.EVT_MENU, lambda event: self.delete_book(),
+                  id=ID_DELETE_BOOK)
+        self.Bind(wx.EVT_MENU, lambda event: self.export_project_file(),
+                  id=ID_EXPORT_PROJECT)
+        self.Bind(wx.EVT_MENU, lambda event: self.import_project_file(),
+                  id=ID_IMPORT_PROJECT)
         self.Bind(wx.EVT_MENU, lambda event: self.export_interior(),
                   id=ID_EXPORT_INTERIOR)
         self.Bind(wx.EVT_MENU, lambda event: self.export_cover(),
@@ -237,18 +267,30 @@ class MainFrame(wx.Frame):
         self._update_title()
 
     def _update_title(self) -> None:
-        name = self.project.book_title()
+        name = self.project.book_name or self.project.book_title()
         mark = "*" if self.dirty else ""
         self.SetTitle(f"{APP_NAME} - {name}{mark}")
         self.SetStatusText(("Unsaved changes" if self.dirty else "Saved"), 1)
 
     # -------------------------------------------------------------- project IO
     def _restore_session(self) -> None:
-        saved = proj.Project.load_autosave()
-        if saved is not None and (saved.details.title.strip()
-                                  or saved.measured_pages):
-            self.project = saved
-            self.dirty = False
+        """Start in his library, the way a phone app opens on its projects.
+
+        The books live inside the program now, so the first thing on screen is
+        the list of them. With no books at all, a new one is started straight
+        away rather than showing an empty list.
+        """
+        self.store.import_old_autosave()
+        entries = self.store.list()
+        if not entries:
+            self.project = self.store.create()
+        else:
+            book_id = self.store.last_id() or entries[0].book_id
+            try:
+                self.project = self.store.load(book_id)
+            except Exception:
+                self.project = self.store.create()
+        self.dirty = False
         self.refresh_all()
 
     def refresh_all(self) -> None:
@@ -261,9 +303,47 @@ class MainFrame(wx.Frame):
         self.cover_panel.refresh_labels()
         self.cover_panel.refresh_elements()
 
+    def show_library(self) -> None:
+        """The list of books. Returns True when a book was chosen or started."""
+        dialog = ui_dialogs.LibraryDialog(
+            self, self.store, self.project.book_id or self.store.last_id())
+        count = len(dialog.entries)
+        self.announce(f"Your books. {count} books.", interrupt=True)
+        answer = dialog.ShowModal()
+        chosen = dialog.chosen_id
+        wants_new = dialog.wants_new
+        wants_import = dialog.wants_import
+        dialog.Destroy()
+        if wants_new:
+            self.new_book()
+            return True
+        if wants_import:
+            self.import_project_file()
+            return True
+        if answer == wx.ID_OK and chosen:
+            self.open_chosen(chosen)
+            return True
+        return False
+
+    def open_chosen(self, book_id: str) -> None:
+        try:
+            self.project = self.store.load(book_id)
+        except Exception as error:
+            self._show_error("The book could not be opened", error)
+            return
+        self.dirty = False
+        self.refresh_all()
+        self.announce(
+            f"{self.project.book_name or self.project.book_title()}. "
+            f"{self.project.measured_pages} pages. "
+            f"{self.project.book_title()}.", interrupt=True)
+
     def new_book(self) -> None:
-        self.project = proj.Project.default()
-        self.project_path = None
+        try:
+            self.project = self.store.create()
+        except Exception as error:
+            self._show_error("A new book could not be made", error)
+            return
         self.dirty = False
         self.refresh_all()
         self.announce("New book started. Fill in the book details first, "
@@ -271,51 +351,99 @@ class MainFrame(wx.Frame):
                       interrupt=True)
 
     def open_book(self) -> None:
+        self.show_library()
+
+    def save_book(self) -> bool:
+        """Save into the program's own store. No question, no file name."""
+        try:
+            entry = self.store.save(self.project)
+        except Exception as error:
+            self._show_error("The book could not be saved", error)
+            return False
+        self.dirty = False
+        self._update_title()
+        self.announce(f"Saved in the program as {entry.name}.", interrupt=True)
+        return True
+
+    def rename_book(self) -> None:
+        if not self.project.book_id:
+            return
+        current = self.project.book_name or self.project.book_title()
+        dialog = wx.TextEntryDialog(
+            self, "New name for this book", "Rename book", current)
+        if dialog.ShowModal() != wx.ID_OK:
+            dialog.Destroy()
+            return
+        new_name = dialog.GetValue().strip()
+        dialog.Destroy()
+        if not new_name:
+            return
+        self.store.rename(self.project.book_id, new_name)
+        self.project.book_name = new_name
+        self._update_title()
+        self.announce(f"Book renamed to {new_name}.", interrupt=True)
+
+    def delete_book(self) -> None:
+        if not self.project.book_id:
+            return
+        name = self.project.book_name or self.project.book_title()
+        answer = wx.MessageDialog(
+            self,
+            f"Delete the book \"{name}\"?\n\n"
+            "This removes it from the program for good. PDFs you have already "
+            "exported are not touched.",
+            "Delete book", wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING)
+        reply = answer.ShowModal()
+        answer.Destroy()
+        if reply != wx.ID_YES:
+            return
+        self.store.delete(self.project.book_id)
+        self.project = self.store.create()
+        self.dirty = False
+        self.refresh_all()
+        self.announce(f"{name} deleted. A new empty book is open.",
+                      interrupt=True)
+
+    def export_project_file(self) -> None:
+        """The secondary route: a copy of the book as a file he can carry."""
         dialog = wx.FileDialog(
-            self, "Open a book project", defaultDir=self.last_dir,
-            wildcard="Book projects (*.json)|*.json|All files|*.*",
+            self, "Save a copy of this book as a file",
+            defaultDir=self.last_dir,
+            defaultFile=f"{self.project.suggested_stem()}.json",
+            wildcard="Book files (*.json)|*.json",
+            style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT)
+        if dialog.ShowModal() != wx.ID_OK:
+            dialog.Destroy()
+            return
+        path = Path(dialog.GetPath())
+        dialog.Destroy()
+        try:
+            self.store.export_file(self.project, path)
+        except Exception as error:
+            self._show_error("The copy could not be saved", error)
+            return
+        self.last_dir = str(path.parent)
+        self.announce(f"A copy of the book is saved as {path}.", interrupt=True)
+
+    def import_project_file(self) -> None:
+        dialog = wx.FileDialog(
+            self, "Open a book from a file", defaultDir=self.last_dir,
+            wildcard="Book files (*.json)|*.json|All files|*.*",
             style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST)
         if dialog.ShowModal() != wx.ID_OK:
             dialog.Destroy()
             return
-        path = dialog.GetPath()
+        path = Path(dialog.GetPath())
         dialog.Destroy()
         try:
-            self.project = proj.Project.load(path)
+            self.project = self.store.import_file(path)
         except Exception as error:
-            self._show_error("The project could not be opened", error)
+            self._show_error("The book file could not be opened", error)
             return
-        self.project_path = Path(path)
-        self.last_dir = str(self.project_path.parent)
-        self.dirty = False
-        self.refresh_all()
-        self.announce(f"Opened {path}. {self.project.book_title()}, "
-                      f"{self.project.measured_pages} pages.", interrupt=True)
-
-    def save_book(self, save_as: bool = False) -> bool:
-        path = self.project_path
-        if path is None or save_as:
-            dialog = wx.FileDialog(
-                self, "Save the book project", defaultDir=self.last_dir,
-                defaultFile=f"{self.project.suggested_stem()}.json",
-                wildcard="Book projects (*.json)|*.json",
-                style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT)
-            if dialog.ShowModal() != wx.ID_OK:
-                dialog.Destroy()
-                return False
-            path = Path(dialog.GetPath())
-            dialog.Destroy()
-        try:
-            self.project.save(path)
-        except Exception as error:
-            self._show_error("The project could not be saved", error)
-            return False
-        self.project_path = path
         self.last_dir = str(path.parent)
         self.dirty = False
-        self._update_title()
-        self.announce(f"Saved to {path}.", interrupt=True)
-        return True
+        self.refresh_all()
+        self.announce(f"Book added from {path} and open now.", interrupt=True)
 
     # ---------------------------------------------------------------- exports
     def _ask_for_pdf(self, title: str, default_name: str) -> Path | None:
@@ -499,20 +627,20 @@ class MainFrame(wx.Frame):
 
     def _on_timer(self, event) -> None:
         if self.dirty:
-            self.project.autosave()
+            try:
+                self.store.save(self.project)
+                self.dirty = False
+                self._update_title()
+            except Exception:
+                pass
 
     def _on_close(self, event) -> None:
-        if self.dirty:
-            answer = wx.MessageDialog(
-                self, "Save the book before closing?", APP_NAME,
-                wx.YES_NO | wx.CANCEL | wx.ICON_QUESTION)
-            reply = answer.ShowModal()
-            answer.Destroy()
-            if reply == wx.ID_CANCEL:
-                return
-            if reply == wx.ID_YES and not self.save_book():
-                return
-        self.project.autosave()
+        # Saving costs nothing now: the book goes into the program's own store,
+        # so there is no question to ask on the way out.
+        try:
+            self.store.save(self.project)
+        except Exception:
+            pass
         self.timer.Stop()
         self.Destroy()
 
@@ -662,13 +790,52 @@ def ui_check(target: str = ".") -> int:
 
     app = wx.App(redirect=False)
     try:
-        frame = MainFrame()
+        frame = MainFrame(open_library_at_start=False)
         frame.Show()
         wx.Yield()
         wx.CallLater(1500, finish, frame, app)
         app.MainLoop()
     except Exception:
         lines.append("FAIL while opening the window:\n" + traceback.format_exc())
+
+    # The library is the first window he meets, so it is checked too: the books
+    # list, the details box, and every button, with the words a screen reader
+    # would read for each.
+    try:
+        sample_store = library.ProjectStore(folder / "library check")
+        if not sample_store.list():
+            one = sample_store.create("Sample book one")
+            one.details.title = "कलम फिरंदाज"
+            one.details.author = "किरण तवरे"
+            one.measured_pages = 97
+            sample_store.save(one)
+            two = sample_store.create("Sample book two")
+            two.details.title = "दुसरं पुस्तक"
+            sample_store.save(two)
+        dialog = ui_dialogs.LibraryDialog(None, sample_store, "")
+        lines.append("")
+        lines.append("library window:")
+        lines.append(f"title: {dialog.GetTitle()}")
+        lines.append(f"books listed: {dialog.list.GetCount()}")
+        for index in range(dialog.list.GetCount()):
+            lines.append(f"  book {index + 1}: {dialog.list.GetString(index)}")
+        library_unlabeled: list[str] = []
+        _collect_controls(dialog, lines, library_unlabeled)
+        lines.append("")
+        if library_unlabeled:
+            lines.append("library controls with nothing to read:")
+            lines.extend("  " + item for item in library_unlabeled)
+        else:
+            lines.append("every library control says what it is")
+        if dialog.list.GetCount() < 1 or library_unlabeled:
+            result["ok"] = False
+            lines.append("FAIL: the library is empty, or a control in it has "
+                         "no name to read")
+        dialog.Destroy()
+    except Exception:
+        result["ok"] = False
+        lines.append("FAIL while opening the library:\n"
+                     + traceback.format_exc())
 
     (folder / "ui check.txt").write_text(
         ("PASS" if result["ok"] else "FAIL") + "\n\n" + "\n".join(lines) + "\n",

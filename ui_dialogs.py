@@ -427,3 +427,156 @@ class ElementDialog(wx.Dialog):
             visible=self.element.visible,
         )
         return element
+
+
+class LibraryDialog(wx.Dialog):
+    """The books the program keeps: open one, start a new one, rename, delete.
+
+    This is the first thing he meets when the program starts, because the books
+    live inside it now. Everything here works from the keyboard: the list takes
+    the focus, Enter opens the chosen book, and every button has its own label
+    and its own Alt letter through wxWidgets' button sizer behaviour.
+    """
+
+    def __init__(self, parent, store, current_id: str = ""):
+        super().__init__(parent, title="Your books")
+        self.store = store
+        self.chosen_id = ""
+        self.wants_new = False
+        self.wants_import = False
+
+        panel = wx.Panel(self)
+        outer = wx.BoxSizer(wx.VERTICAL)
+
+        heading = wx.StaticText(
+            panel,
+            label="Your books. Choose one and press Enter to open it.")
+        heading.SetName("Your books")
+        outer.Add(heading, 0, wx.EXPAND | wx.ALL, 8)
+
+        self.list = wx.ListBox(panel, style=wx.LB_SINGLE | wx.LB_NEEDED_SB)
+        self.list.SetName("Your books, the list")
+        outer.Add(self.list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
+
+        self.detail = wx.TextCtrl(
+            panel, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2,
+            size=(-1, 110))
+        self.detail.SetName("Details of the chosen book")
+        outer.Add(self.detail, 0, wx.EXPAND | wx.ALL, 8)
+
+        buttons = wx.BoxSizer(wx.HORIZONTAL)
+        self.open_button = wx.Button(panel, wx.ID_OPEN, "Open")
+        self.new_button = wx.Button(panel, wx.NewIdRef(), "New book")
+        self.rename_button = wx.Button(panel, wx.NewIdRef(), "Rename...")
+        self.delete_button = wx.Button(panel, wx.NewIdRef(), "Delete...")
+        self.import_button = wx.Button(panel, wx.NewIdRef(),
+                                       "Open a book from a file...")
+        self.close_button = wx.Button(panel, wx.ID_CANCEL, "Close")
+        for button in (self.open_button, self.new_button, self.rename_button,
+                       self.delete_button, self.import_button,
+                       self.close_button):
+            buttons.Add(button, 0, wx.ALL, 6)
+        outer.Add(buttons, 0, wx.ALIGN_RIGHT | wx.ALL, 4)
+
+        panel.SetSizer(outer)
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(panel, 1, wx.EXPAND)
+        self.SetSizer(sizer)
+        a11y.name_inner_fields(self)
+        self.SetMinSize((700, 520))
+        self.SetSize((720, 540))
+
+        self.list.Bind(wx.EVT_LISTBOX, self._on_select)
+        self.list.Bind(wx.EVT_LISTBOX_DCLICK, lambda event: self._open())
+        self.open_button.Bind(wx.EVT_BUTTON, lambda event: self._open())
+        self.new_button.Bind(wx.EVT_BUTTON, lambda event: self._new())
+        self.rename_button.Bind(wx.EVT_BUTTON, lambda event: self._rename())
+        self.delete_button.Bind(wx.EVT_BUTTON, lambda event: self._delete())
+        self.import_button.Bind(wx.EVT_BUTTON, lambda event: self._import())
+        self.close_button.Bind(wx.EVT_BUTTON,
+                               lambda event: self.EndModal(wx.ID_CANCEL))
+
+        self.entries = []
+        self._fill(current_id)
+
+    # -- filling -----------------------------------------------------------
+    def _fill(self, select_id: str = "") -> None:
+        self.entries = self.store.list()
+        self.list.Set([entry.spoken() for entry in self.entries])
+        index = 0
+        for position, entry in enumerate(self.entries):
+            if select_id and entry.book_id == select_id:
+                index = position
+                break
+        if self.entries:
+            self.list.SetSelection(index)
+            self._on_select(None)
+        else:
+            self.detail.SetValue("No books yet. Press New book to start one.")
+        self.open_button.Enable(bool(self.entries))
+        self.rename_button.Enable(bool(self.entries))
+        self.delete_button.Enable(bool(self.entries))
+
+    def selected_entry(self):
+        index = self.list.GetSelection()
+        if index < 0 or index >= len(self.entries):
+            return None
+        return self.entries[index]
+
+    def _on_select(self, event) -> None:
+        entry = self.selected_entry()
+        if entry is None:
+            return
+        self.detail.SetValue(
+            f"Name: {entry.name}\n"
+            f"Title: {entry.title or 'not filled in yet'}\n"
+            f"Author: {entry.author or 'not filled in yet'}\n"
+            f"Pages: {entry.pages or 'not counted yet'}\n"
+            f"Last saved: {entry.when()}")
+
+    # -- actions -----------------------------------------------------------
+    def _open(self) -> None:
+        entry = self.selected_entry()
+        if entry is None:
+            return
+        self.chosen_id = entry.book_id
+        self.EndModal(wx.ID_OK)
+
+    def _new(self) -> None:
+        self.wants_new = True
+        self.EndModal(wx.ID_OK)
+
+    def _import(self) -> None:
+        self.wants_import = True
+        self.EndModal(wx.ID_OK)
+
+    def _rename(self) -> None:
+        entry = self.selected_entry()
+        if entry is None:
+            return
+        dialog = wx.TextEntryDialog(
+            self, "New name for this book", "Rename book", entry.name)
+        if dialog.ShowModal() == wx.ID_OK:
+            new_name = dialog.GetValue().strip()
+            dialog.Destroy()
+            if new_name:
+                self.store.rename(entry.book_id, new_name)
+                self._fill(entry.book_id)
+            return
+        dialog.Destroy()
+
+    def _delete(self) -> None:
+        entry = self.selected_entry()
+        if entry is None:
+            return
+        answer = wx.MessageDialog(
+            self,
+            f"Delete the book \"{entry.name}\"?\n\n"
+            "This removes it from the program for good. PDFs you have already "
+            "exported are not touched.",
+            "Delete book", wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING)
+        reply = answer.ShowModal()
+        answer.Destroy()
+        if reply == wx.ID_YES:
+            self.store.delete(entry.book_id)
+            self._fill()

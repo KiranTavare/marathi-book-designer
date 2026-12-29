@@ -36,8 +36,10 @@ the file is not signed with a paid certificate, not because anything is wrong
 with it. Press Tab to "More info", press Enter, then Tab to "Run anyway" and
 press Enter. It will not ask again.
 
-The window opens with the title "Naynit Book Studio". NVDA will say the
-window name and the first control.
+The window opens with the title "Naynit Book Studio", and the first thing on
+screen is your list of books. Choose one and press Enter to open it, or press
+Tab to the buttons for New book, Rename, Delete, or opening a book from a file.
+NVDA will say the window name and the list.
 
 
 4. THE FIRST FEW MINUTES
@@ -79,15 +81,24 @@ Ctrl+Shift+E exports the cover PDF.
 
 5. WHERE THINGS ARE SAVED
 -------------------------
-Ctrl+S saves the book as a .json file wherever you choose. That file is the
-whole book, and you can open it again with Ctrl+O.
+The books live inside the program. Ctrl+S saves the book straight away, with
+no question and no file name to think about, and the list of your books is what
+you see when the program starts.
 
-Every two minutes, and when you close the window, the work is also saved to:
+Each book is one file in:
 
-    %APPDATA%\NaynitBookStudio\autosave.json
+    %APPDATA%\NaynitBookStudio\books\
 
-The next time you start the program it reopens that book. If something ever
-goes wrong, the details are written to:
+Every two minutes, and when you close the window, the work is saved there too,
+so a crash cannot lose a book. If you want a copy you can carry to another
+machine, Ctrl+Shift+S writes the book out as a .json file and Ctrl+Shift+O
+opens one back in.
+
+The PDFs are different: they are only made when you ask (Ctrl+E and
+Ctrl+Shift+E), and you always choose where the PDF goes, because that file is
+what you hand to the press.
+
+If something ever goes wrong, the details are written to:
 
     %APPDATA%\NaynitBookStudio\log.txt
 
@@ -109,8 +120,10 @@ goes wrong, the details are written to:
 F1 lists every shortcut key inside the program, and F2 tells you which fonts
 and which screen reader connection it found.
 
-    Ctrl+N  new book            Ctrl+O  open a book
-    Ctrl+S  save                Ctrl+Shift+S  save as
+    Ctrl+N  new book            Ctrl+O  your list of books
+    Ctrl+S  save                Ctrl+Shift+S  save a copy as a file
+    Ctrl+Shift+O  open a book from a file
+    F3  rename this book        Ctrl+Shift+Delete  delete this book
     Ctrl+E  export interior     Ctrl+Shift+E  export cover
     Alt+1/2/3  the three pages  Alt+R  read cover summary
     Alt+C  colour contrast      Alt+P  count pages

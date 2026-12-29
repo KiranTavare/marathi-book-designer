@@ -53,8 +53,30 @@ Everything runs on the machine. No internet, no account, no cloud.
 
 **Saving**
 
-- Projects save as `.json` and reopen later, and the work is auto-saved every
-  two minutes and again when the window closes.
+- The books live inside the program. There is no save dialog and no file to
+  keep track of: the library lists them when the program starts, and Ctrl+S
+  saves silently into the program's own folder. The work is also saved every
+  two minutes and again when the window closes, so a crash cannot lose a book.
+- A copy of a book can still be written out as a `.json` file and opened again
+  on another machine, but that is the secondary route, not the normal one.
+- The PDFs are only ever made when asked for, and the save box for a PDF is
+  kept, because that file is what goes to the press.
+
+---
+
+## Where the books live
+
+```
+%APPDATA%\NaynitBookStudio\books\<id>.json    one file per book
+%APPDATA%\NaynitBookStudio\settings.json      the book he was last in
+%APPDATA%\NaynitBookStudio\log.txt            the log, and any crash
+```
+
+One file per book, in the same JSON the program has always written, with the
+book's name and id added. Opening the program shows the library: the books
+newest first, each line reading its name, title, author, page count and when it
+was saved. Enter opens the chosen one; the same window has New book, Rename,
+Delete, and Open a book from a file.
 
 ---
 
@@ -74,8 +96,11 @@ Everything runs on the machine. No internet, no account, no cloud.
 
 | Key | Action |
 | --- | --- |
-| Ctrl+N / Ctrl+O | New book / open a saved book |
-| Ctrl+S / Ctrl+Shift+S | Save / save as |
+| Ctrl+N / Ctrl+O | New book / open a book from your library |
+| Ctrl+S | Save the book inside the program |
+| Ctrl+Shift+S / Ctrl+Shift+O | Save a copy as a file / open a book from a file |
+| F3 | Rename this book |
+| Ctrl+Shift+Delete | Delete this book from the program |
 | Ctrl+E | Export the interior PDF |
 | Ctrl+Shift+E | Export the cover PDF |
 | Alt+1 / Alt+2 / Alt+3 | Book details / Book interior / Cover |
