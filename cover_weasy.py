@@ -38,9 +38,24 @@ def _font_url(path: Optional[Path]) -> str:
 
 
 def _fonts_css(project) -> str:
-    """The cover's own font, with a Devanagari and a Latin face behind it."""
+    """The cover's own font, and any face chosen for one element.
+
+    Behind every one of them sits a Devanagari and a Latin face, so a cover
+    title with an English word in it still sets whole.
+    """
     key = getattr(project.cover, "font_family", fonts.DEFAULT_COVER)
-    return fonts.stack_css(key, "Cover")
+    parts = [fonts.stack_css(key, "Cover")]
+    for element in project.cover.elements:
+        chosen = getattr(element, "font_key", "")
+        if chosen and chosen != key:
+            parts.append(fonts.stack_css(chosen, _element_prefix(element)))
+    return "\n".join(parts)
+
+
+def _element_prefix(element) -> str:
+    """A CSS family name for one element's own face."""
+    return "Elem" + "".join(ch for ch in (element.label or element.kind)
+                            if ch.isalnum())[:12] or "Elem"
 
 
 def _element_html(element: proj.CoverElement, geometry: calc.CoverGeometry) -> str:
@@ -77,6 +92,13 @@ def _element_html(element: proj.CoverElement, geometry: calc.CoverGeometry) -> s
     if not element.text.strip():
         return ""
     style.append(f"color: {_cmyk(element.color)}")
+    chosen = getattr(element, "font_key", "")
+    if chosen:
+        # Single quotes: this goes inside a double quoted style attribute, and
+        # a double quote in the family name would end the attribute early and
+        # throw away every style after it.
+        family = fonts.stack(chosen, _element_prefix(element)).replace('"', "'")
+        style.append(f"font-family: {family}")
     style.append(f"font-size: {element.font_pt:g}pt")
     style.append("font-weight: bold" if element.bold else "font-weight: normal")
     style.append({

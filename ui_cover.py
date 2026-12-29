@@ -239,6 +239,13 @@ class CoverPanel(ScrolledPanel):
                      wx.ALIGN_CENTER_VERTICAL)
             grid.Add(spin, 1, wx.EXPAND)
 
+        self.element_font = ui_fontchoice.FontChoice(
+            self, "Font of the selected element", self._on_field_changed,
+            inherit_label="Same as the cover")
+        grid.Add(wx.StaticText(self, label="Font of the selected element"), 0,
+                 wx.ALIGN_CENTER_VERTICAL)
+        grid.Add(self.element_font, 1, wx.EXPAND)
+
         self.bold = wx.CheckBox(self, label="Bold")
         self.bold.Bind(wx.EVT_CHECKBOX, self._on_field_changed)
         grid.Add(wx.StaticText(self, label="Weight"), 0, wx.ALIGN_CENTER_VERTICAL)
@@ -418,6 +425,8 @@ class CoverPanel(ScrolledPanel):
         self.fields["w_mm"].SetValue(element.w_mm)
         self.fields["h_mm"].SetValue(element.h_mm)
         self.fields["font_pt"].SetValue(element.font_pt)
+        if hasattr(self, "element_font"):
+            self.element_font.set_key(getattr(element, "font_key", ""))
         self.bold.SetValue(element.bold)
         self.align_choice.SetSelection(
             {"left": 0, "right": 2}.get(element.align, 1))
@@ -1052,6 +1061,8 @@ class CoverPanel(ScrolledPanel):
         element.w_mm = self.fields["w_mm"].GetValue()
         element.h_mm = self.fields["h_mm"].GetValue()
         element.font_pt = self.fields["font_pt"].GetValue()
+        if hasattr(self, "element_font"):
+            element.font_key = self.element_font.key()
         element.bold = self.bold.GetValue()
         element.align = ["left", "center", "right"][
             max(0, self.align_choice.GetSelection())]

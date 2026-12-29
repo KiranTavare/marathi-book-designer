@@ -260,6 +260,9 @@ class CoverElement:
     w_mm: float = 60.0
     h_mm: float = 20.0
     font_pt: float = 12.0
+    # A face of its own for this piece of text. Empty means "the cover's font",
+    # which is what every cover did before this could be chosen per element.
+    font_key: str = ""
     bold: bool = False
     color: dict = field(default_factory=lambda: col.make_color("Black"))
     align: str = "center"          # left, center, right
@@ -350,6 +353,7 @@ class CoverElement:
             w_mm=_num(data.get("w_mm"), 60),
             h_mm=_num(data.get("h_mm"), 20),
             font_pt=_num(data.get("font_pt"), 12),
+            font_key=_text(data.get("font_key")),
             bold=_bool(data.get("bold"), False),
             color=data.get("color") or col.make_color("Black"),
             align=_text(data.get("align"), "center"),

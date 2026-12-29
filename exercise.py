@@ -261,6 +261,28 @@ def exercise_fonts() -> None:
     say(f"fonts: all {len(fonts.keys())} families are used by both exporters")
 
 
+def exercise_element_fonts() -> None:
+    """One piece of cover text can be given a face of its own."""
+    p = sample_project()
+    p.cover.font_family = "tiro"
+    title = proj.CoverElement(kind="text", label="Title", text="कलम फिरंदाज",
+                              x_mm=10, y_mm=20, w_mm=120, h_mm=30, font_pt=40)
+    title.font_key = "rozha"
+    author = proj.CoverElement(kind="text", label="Author", text="किरण तावरे",
+                               x_mm=10, y_mm=160, w_mm=120, h_mm=15, font_pt=16)
+    p.cover.elements = [title, author]
+    html = cover_weasy.build_cover_html(p)
+    check("ElemTitle" in html, "the title did not get its own face")
+    check("font-family: 'ElemTitle'" in html,
+          "the element's font family was not written safely into the style")
+    check("font-size: 40pt" in html, "the title lost its size")
+    check("text-align: center" in html, "the title lost its alignment")
+    back = proj.Project.from_dict(p.to_dict())
+    check(back.cover.elements[0].font_key == "rozha",
+          "the element's own font did not survive a save and reopen")
+    say("fonts: a cover element can carry a face of its own, and it survives a save")
+
+
 def exercise_summary() -> None:
     p = sample_project()
     p.measured_pages = 17
@@ -354,6 +376,7 @@ def run(folder: str | Path = ".") -> int:
         exercise_layers()
         exercise_brush()
         exercise_fonts()
+        exercise_element_fonts()
         exercise_summary()
         exercise_placements(base)
         exercise_edges(base)
