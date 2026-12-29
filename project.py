@@ -250,6 +250,21 @@ class CoverElement:
     bg_color: Optional[dict] = None
     bg_tolerance: float = 0.0
 
+    # -- shapes -------------------------------------------------------------
+    # kind == "shape": a filled rectangle, an ellipse, or a line of the chosen
+    # thickness. The colour is element.color, as it is for panels.
+    shape: str = "rectangle"       # rectangle, ellipse, line
+    line_width_mm: float = 1.0
+
+    # -- text effects -------------------------------------------------------
+    letter_spacing_pt: float = 0.0
+    line_spacing_pct: float = 125.0
+    outline_color: Optional[dict] = None
+    outline_width_mm: float = 0.0
+    shadow_color: Optional[dict] = None
+    shadow_x_mm: float = 1.0
+    shadow_y_mm: float = 1.0
+
     def zone_name(self) -> str:
         return {"front": "front cover", "back": "back cover",
                 "spine": "spine", "canvas": "whole cover"}.get(
@@ -263,6 +278,16 @@ class CoverElement:
 
     def describe(self) -> str:
         bits = [self.label or self.kind.title()]
+        if self.kind == "shape":
+            bits.append({"ellipse": "an ellipse", "line": "a line"}.get(
+                self.shape, "a rectangle"))
+            if self.shape == "line":
+                bits.append(f"{self.line_width_mm:g} mm thick")
+        if self.kind == "text" and self.outline_width_mm:
+            bits.append(f"outlined by {self.outline_width_mm:g} millimetres")
+        if self.kind == "text" and self.shadow_color and (
+                self.shadow_x_mm or self.shadow_y_mm):
+            bits.append("with a shadow")
         if self.text.strip():
             snippet = self.text.strip().replace("\n", " ")
             if len(snippet) > 30:
@@ -310,6 +335,15 @@ class CoverElement:
             overlay_pct=_num(data.get("overlay_pct"), 0),
             bg_color=data.get("bg_color"),
             bg_tolerance=_num(data.get("bg_tolerance"), 0),
+            shape=_text(data.get("shape"), "rectangle"),
+            line_width_mm=_num(data.get("line_width_mm"), 1),
+            letter_spacing_pt=_num(data.get("letter_spacing_pt"), 0),
+            line_spacing_pct=_num(data.get("line_spacing_pct"), 125),
+            outline_color=data.get("outline_color"),
+            outline_width_mm=_num(data.get("outline_width_mm"), 0),
+            shadow_color=data.get("shadow_color"),
+            shadow_x_mm=_num(data.get("shadow_x_mm"), 1),
+            shadow_y_mm=_num(data.get("shadow_y_mm"), 1),
         )
 
 

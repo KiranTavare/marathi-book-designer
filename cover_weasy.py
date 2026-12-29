@@ -63,6 +63,13 @@ def _element_html(element: proj.CoverElement, geometry: calc.CoverGeometry) -> s
     if element.kind == "panel":
         style.append(f"background: {_cmyk(element.color)}")
         return f'<div class="panel" style="{"; ".join(style)}"></div>'
+    if element.kind == "shape":
+        style.append(f"background: {_cmyk(element.color)}")
+        if element.shape == "ellipse":
+            style.append("border-radius: 50%")
+        if element.shape == "line":
+            style.append(f"height: {_mm(max(0.1, element.line_width_mm))}")
+        return f'<div class="panel" style="{"; ".join(style)}"></div>'
     if element.kind == "image":
         # The picture is prepared as a print-ready CMYK JPEG first, so what goes
         # into the PDF is exactly what the press gets, with no RGB anywhere.
@@ -85,8 +92,44 @@ def _element_html(element: proj.CoverElement, geometry: calc.CoverGeometry) -> s
     }.get(element.align, "text-align: center"))
     style.append("align-items: " + {"top": "flex-start", "bottom": "flex-end"}
                  .get(element.valign, "center"))
-    return (f'<div class="text" style="{"; ".join(style)}">'
+    style.append(f"letter-spacing: {element.letter_spacing_pt:g}pt")
+    style.append(
+        f"line-height: {max(50.0, element.line_spacing_pct) / 100.0:.2f}")
+    return _text_with_effects(element, style)
+
+
+def _copy_of_text(element, style: list[str], colour, dx_mm: float,
+                  dy_mm: float) -> str:
+    """One offset copy of the text: a shadow, or a piece of an outline.
+
+    WeasyPrint has no text-shadow and no text stroke, so an outline is drawn
+    the way a letterpress printer would have understood it: the same words in
+    the outline colour, nudged around the real ones, with the real words on
+    top.
+    """
+    moved = list(style)
+    moved[0] = f"left: calc({style[0].split(': ', 1)[1]} + {_mm(dx_mm)})"
+    moved[1] = f"top: calc({style[1].split(': ', 1)[1]} + {_mm(dy_mm)})"
+    moved.append(f"color: {_cmyk(colour)}")
+    return (f'<div class="text" style="{"; ".join(moved)}">'
             f'<div class="inner">{html.escape(element.text)}</div></div>')
+
+
+def _text_with_effects(element, style: list[str]) -> str:
+    parts = []
+    width = max(0.0, float(element.outline_width_mm))
+    if element.outline_color and width > 0:
+        for dx, dy in ((-width, 0), (width, 0), (0, -width), (0, width),
+                       (-width, -width), (width, -width),
+                       (-width, width), (width, width)):
+            parts.append(_copy_of_text(element, style, element.outline_color,
+                                       dx, dy))
+    if element.shadow_color and (element.shadow_x_mm or element.shadow_y_mm):
+        parts.append(_copy_of_text(element, style, element.shadow_color,
+                                   element.shadow_x_mm, element.shadow_y_mm))
+    parts.append(f'<div class="text" style="{"; ".join(style)}">'
+                 f'<div class="inner">{html.escape(element.text)}</div></div>')
+    return "".join(parts)
 
 
 def _spine_html(project: proj.Project, geometry: calc.CoverGeometry) -> str:

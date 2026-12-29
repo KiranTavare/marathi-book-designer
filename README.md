@@ -37,6 +37,13 @@ Everything runs on the machine. No internet, no account, no cloud.
 - Elements: text, colour panels, a picture. Each one has numeric controls for
   left, top, width, height and font size in mm and points, plus Centre, Top,
   Bottom, Align left and Align right buttons. No dragging, ever.
+- Shapes as elements: rectangle, ellipse, or a line of a chosen thickness,
+  filled with any of the inks, and stacked like everything else.
+- Text effects on a text element: letter spacing, line spacing, an outline
+  in its own colour and width, and a shadow with its own colour and offset.
+  WeasyPrint has no outline of its own, so the outline is drawn the old way:
+  the same words in the outline colour nudged around the real ones, with the
+  real words on top.
 - Pictures, worked on inside the program: crop by numbers, brightness, contrast
   and saturation, greyscale, blur in millimetres, a colour overlay, and removal
   of a background colour with a tolerance. Every one of those is a named number

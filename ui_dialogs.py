@@ -329,9 +329,9 @@ class ElementDialog(wx.Dialog):
         self.label_field = wx.TextCtrl(panel, value=self.element.label)
         _row(grid, panel, "Name of this element", self.label_field)
 
-        self.kind = wx.Choice(panel, choices=["Text", "Colour panel", "Picture"])
+        self.kind = wx.Choice(panel, choices=["Text", "Colour panel", "Picture", "Shape"])
         _row(grid, panel, "Type", self.kind)
-        kinds = ["text", "panel", "image"]
+        kinds = ["text", "panel", "image", "shape"]
         self.kind.SetSelection(kinds.index(self.element.kind)
                                if self.element.kind in kinds else 0)
 

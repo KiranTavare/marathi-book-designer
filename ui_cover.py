@@ -19,7 +19,8 @@ import image_ops
 import project as proj
 import ui_dialogs
 
-KINDS = {"text": "Text", "panel": "Colour panel", "image": "Picture"}
+KINDS = {"text": "Text", "panel": "Colour panel", "image": "Picture",
+         "shape": "Shape"}
 ANCHORS = {"front": "Front cover", "back": "Back cover", "spine": "Spine",
            "canvas": "Whole cover"}
 
@@ -37,6 +38,7 @@ class CoverPanel(ScrolledPanel):
         outer.Add(self._build_spine_text_box(), 0, wx.EXPAND | wx.ALL, 8)
         outer.Add(self._build_picture_box(), 0, wx.EXPAND | wx.ALL, 8)
         outer.Add(self._build_elements_box(), 1, wx.EXPAND | wx.ALL, 8)
+        outer.Add(self._build_effects_box(), 0, wx.EXPAND | wx.ALL, 8)
         outer.Add(self._build_export_box(), 0, wx.EXPAND | wx.ALL, 8)
 
         self.SetSizer(outer)
@@ -393,6 +395,7 @@ class CoverPanel(ScrolledPanel):
         self.send_back.Enable(enabled)
         if element is None:
             self._fill_picture_fields(None)
+            self._fill_effect_fields(None)
             return
         was = self._loading
         self._loading = True
@@ -410,6 +413,7 @@ class CoverPanel(ScrolledPanel):
         self.element_text.SetValue(element.text)
         self._loading = was
         self._fill_picture_fields(element)
+        self._fill_effect_fields(element)
         self._show_layer(element)
 
     def _selected_element(self) -> proj.CoverElement | None:
@@ -575,6 +579,106 @@ class CoverPanel(ScrolledPanel):
             element.overlay_color or col.make_color("Cream"))
         self.background_colour.set_colour(
             element.bg_color or col.make_color("White"))
+        self._loading = was
+
+    # --------------------------------------------------- shapes and text effects
+    def _build_effects_box(self) -> wx.Sizer:
+        box = wx.StaticBoxSizer(wx.StaticBox(self, label="Shape and text effects"),
+                                wx.VERTICAL)
+        grid = wx.FlexGridSizer(cols=2, vgap=4, hgap=8)
+        grid.AddGrowableCol(1, 1)
+
+        self.shape_choice = wx.Choice(self, choices=["Rectangle", "Ellipse",
+                                                    "Line"])
+        self.shape_choice.SetName("Shape of the selected element")
+        self.shape_choice.Bind(wx.EVT_CHOICE, self._on_effect_field)
+        grid.Add(wx.StaticText(self, label="Shape of the selected element"), 0,
+                 wx.ALIGN_CENTER_VERTICAL)
+        grid.Add(self.shape_choice, 1, wx.EXPAND)
+
+        self.effect_fields = {}
+        for name, label, low, high, digits in (
+                ("line_width_mm", "Line thickness, millimetres", 0.1, 20, 2),
+                ("letter_spacing_pt", "Letter spacing, points", -5, 40, 1),
+                ("line_spacing_pct", "Line spacing, per cent", 50, 300, 0),
+                ("outline_width_mm", "Outline width, millimetres", 0, 5, 2),
+                ("shadow_x_mm", "Shadow across, millimetres", -20, 20, 1),
+                ("shadow_y_mm", "Shadow down, millimetres", -20, 20, 1)):
+            spin = wx.SpinCtrlDouble(self, min=low, max=high, inc=1, initial=0)
+            spin.SetDigits(digits)
+            spin.SetName(label)
+            spin.Bind(wx.EVT_SPINCTRLDOUBLE, self._on_effect_field)
+            self.effect_fields[name] = spin
+            grid.Add(wx.StaticText(self, label=label), 0,
+                     wx.ALIGN_CENTER_VERTICAL)
+            grid.Add(spin, 1, wx.EXPAND)
+
+        grid.Add(wx.StaticText(self, label="Outline colour"), 0,
+                 wx.ALIGN_CENTER_VERTICAL)
+        self.outline_colour = ui_dialogs.ColourButton(
+            self, col.make_color("Cream"), self._on_outline_colour)
+        grid.Add(self.outline_colour, 1, wx.EXPAND)
+
+        grid.Add(wx.StaticText(self, label="Shadow colour"), 0,
+                 wx.ALIGN_CENTER_VERTICAL)
+        self.shadow_colour = ui_dialogs.ColourButton(
+            self, col.make_color("Black"), self._on_shadow_colour)
+        grid.Add(self.shadow_colour, 1, wx.EXPAND)
+        box.Add(grid, 0, wx.EXPAND | wx.ALL, 6)
+        return box
+
+    def _on_effect_field(self, event) -> None:
+        if self._loading:
+            return
+        element = self._selected_element()
+        if element is None:
+            return
+        element.shape = ["rectangle", "ellipse", "line"][
+            max(0, self.shape_choice.GetSelection())]
+        for name, spin in self.effect_fields.items():
+            setattr(element, name, spin.GetValue())
+        self.frame.mark_dirty()
+        self.frame.announce(element.describe())
+        self.refresh_elements(self.elements.GetFirstSelected())
+
+    def _on_outline_colour(self, colour: dict) -> None:
+        element = self._selected_element()
+        if element is None:
+            return
+        element.outline_color = colour
+        self.frame.mark_dirty()
+        self.frame.announce("Outline colour " + col.describe(colour))
+
+    def _on_shadow_colour(self, colour: dict) -> None:
+        element = self._selected_element()
+        if element is None:
+            return
+        element.shadow_color = colour
+        self.frame.mark_dirty()
+        self.frame.announce("Shadow colour " + col.describe(colour))
+
+    def _fill_effect_fields(self, element) -> None:
+        is_shape = element is not None and element.kind == "shape"
+        is_text = element is not None and element.kind == "text"
+        self.shape_choice.Enable(is_shape)
+        self.effect_fields["line_width_mm"].Enable(is_shape)
+        for name in ("letter_spacing_pt", "line_spacing_pct",
+                     "outline_width_mm", "shadow_x_mm", "shadow_y_mm"):
+            self.effect_fields[name].Enable(is_text)
+        self.outline_colour.Enable(is_text)
+        self.shadow_colour.Enable(is_text)
+        if element is None:
+            return
+        was = self._loading
+        self._loading = True
+        self.shape_choice.SetSelection(
+            {"ellipse": 1, "line": 2}.get(element.shape, 0))
+        for name, spin in self.effect_fields.items():
+            spin.SetValue(float(getattr(element, name, 0.0)))
+        self.outline_colour.set_colour(
+            element.outline_color or col.make_color("Cream"))
+        self.shadow_colour.set_colour(
+            element.shadow_color or col.make_color("Black"))
         self._loading = was
 
     def _show_layer(self, element) -> None:

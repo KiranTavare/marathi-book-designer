@@ -169,7 +169,13 @@ def _element_line(element: proj.CoverElement,
                   project: proj.Project) -> str:
     geometry = project.geometry()
     x = element.abs_x_mm(geometry)
-    kind = "Text" if element.kind == "text" else "Panel"
+    if element.kind == "text":
+        kind = "Text"
+    elif element.kind == "shape":
+        kind = {"ellipse": "Ellipse", "line": "Line"}.get(
+            element.shape, "Rectangle")
+    else:
+        kind = "Panel"
     elements = project.cover.elements
     try:
         place = elements.index(element) + 1
@@ -195,6 +201,21 @@ def _element_line(element: proj.CoverElement,
         parts.append("bold" if element.bold else "regular")
         parts.append(_align_words(element))
     parts.append(col.describe(element.color))
+    if element.kind == "text":
+        if element.letter_spacing_pt:
+            parts.append(f"letter spacing {element.letter_spacing_pt:g} points")
+        if element.line_spacing_pct and element.line_spacing_pct != 125:
+            parts.append(f"line spacing {element.line_spacing_pct:g} per cent")
+        if element.outline_color and element.outline_width_mm:
+            parts.append(
+                f"outlined in {col.name_of(element.outline_color)} by "
+                f"{element.outline_width_mm:g} millimetres")
+        if element.shadow_color and (element.shadow_x_mm or element.shadow_y_mm):
+            parts.append(
+                f"shadow in {col.name_of(element.shadow_color)}, "
+                f"{element.shadow_x_mm:g} across and {element.shadow_y_mm:g} down")
+    if element.kind == "shape" and element.shape == "line":
+        parts.append(f"{element.line_width_mm:g} millimetres thick")
     line = ", ".join(parts)
     if element.kind == "text":
         behind = _background_for(element, project)
