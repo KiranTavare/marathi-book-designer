@@ -50,6 +50,15 @@ def _num(value: Any, default: float) -> float:
         return float(default)
 
 
+def _font_key(value) -> str:
+    """A font key from a saved project, with the old serif/sans names mapped."""
+    import fonts
+    text = _text(value) if callable(globals().get("_text")) else str(value or "")
+    old_names = {"serif": fonts.DEFAULT_BODY, "sans": fonts.DEFAULT_HEADING}
+    text = old_names.get(text, text)
+    return text if text in fonts.FAMILIES else fonts.DEFAULT_BODY
+
+
 def _text(value: Any, default: str = "") -> str:
     if value is None:
         return default
@@ -126,7 +135,8 @@ class InteriorSettings:
     bottom_margin_mm: float = 20.0
     outer_margin_mm: float = 15.0
     gutter_extra_mm: float = 10.0
-    body_font: str = "serif"          # "serif" or "sans"
+    body_font: str = "noto_serif"     # a key from fonts.FAMILIES
+    heading_font: str = "noto_sans"
     body_size_pt: float = 11.0
     leading_pt: float = 17.0
     heading_size_pt: float = 18.0
@@ -364,6 +374,7 @@ class CoverSettings:
     barcode_x_mm: float = 0.0
     barcode_y_mm: float = 0.0
     front_image_path: str = ""
+    font_family: str = "noto_serif"
     preset: str = "Classic centre"
     export_guides: bool = True
     elements: list[CoverElement] = field(default_factory=list)
@@ -396,6 +407,7 @@ class CoverSettings:
             barcode_x_mm=_num(data.get("barcode_x_mm"), 0),
             barcode_y_mm=_num(data.get("barcode_y_mm"), 0),
             front_image_path=_text(data.get("front_image_path")),
+            font_family=_font_key(data.get("font_family")),
             preset=_text(data.get("preset"), "Classic centre"),
             export_guides=_bool(data.get("export_guides"), True),
             elements=[CoverElement.from_dict(e)

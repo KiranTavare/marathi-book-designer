@@ -22,6 +22,7 @@ import traceback
 from pathlib import Path
 
 import colors as col
+import fonts
 import pdf_engine
 import project as proj
 
@@ -62,6 +63,45 @@ def sample_project() -> proj.Project:
     project.measured_pages = 0
     project.cover.elements = proj.build_preset("Classic centre", project)
     return project
+
+
+DEVANAGARI_PROBE = "क्ष त्र ज्ञ श्री कॅ कॉ कु कू कि की द्वितीया"
+LATIN_PROBE = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+
+
+def font_report(say) -> list[str]:
+    """Every bundled family: files present, licence present, glyphs covered."""
+    from fontTools.ttLib import TTFont
+
+    problems = []
+    licence_dir = fonts.asset_dir() / "licences"
+    for key in fonts.keys():
+        name = fonts.family_name(key)
+        for style in ("", "B"):
+            path = fonts.font_path(key, style)
+            if path is None or not Path(path).exists():
+                problems.append(f"{name}: missing {style or 'regular'} file")
+                continue
+            font = TTFont(str(path), lazy=True)
+            cmap = font.getBestCmap()
+            if fonts.covers_devanagari(key):
+                probe = DEVANAGARI_PROBE
+            else:
+                probe = LATIN_PROBE
+            missing = sorted({ch for ch in probe
+                              if not ch.isspace() and ord(ch) not in cmap})
+            if missing:
+                problems.append(
+                    f"{name}: no glyph for {' '.join(missing)}")
+            say(f"font: {name} {'bold' if style else 'regular'} "
+                f"{Path(path).name}, {len(cmap)} characters, "
+                f"{'all probe glyphs present' if not missing else 'GLYPHS MISSING'}")
+    licences = sorted(p.name for p in licence_dir.glob("*-OFL.txt"))
+    say(f"font: {len(licences)} SIL Open Font License files beside the fonts "
+        f"({', '.join(licences)})")
+    if len(licences) < 8:
+        problems.append("a licence file is missing from assets/fonts/licences")
+    return problems
 
 
 def run(folder: str | Path = ".", quiet: bool = False) -> int:
@@ -113,11 +153,13 @@ def run(folder: str | Path = ".", quiet: bool = False) -> int:
     if not guides_path.exists():
         problems.append("the guides copy was not written")
 
+    problems.extend(font_report(say))
+
     if problems:
         say("FAIL: " + "; ".join(problems))
         _write_result(folder, lines, ok=False)
         return 1
-    say("PASS: both PDFs were written, are CMYK, and the cover is a wrap.")
+    say("PASS: both PDFs were written, are CMYK, the cover is a wrap, and every bundled font has its files, its licence and its glyphs.")
     _write_result(folder, lines, ok=True)
     return 0
 

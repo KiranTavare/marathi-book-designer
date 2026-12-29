@@ -37,17 +37,10 @@ def _font_url(path: Optional[Path]) -> str:
     return path.resolve().as_uri() if path else ""
 
 
-def _fonts_css() -> str:
-    serif = _font_url(fonts.font_path("serif", ""))
-    serif_bold = _font_url(fonts.font_path("serif", "B") or fonts.font_path("serif", ""))
-    sans = _font_url(fonts.font_path("sans", ""))
-    sans_bold = _font_url(fonts.font_path("sans", "B") or fonts.font_path("sans", ""))
-    return f"""
-@font-face {{ font-family: "BookSerif"; font-weight: normal; src: url("{serif}"); }}
-@font-face {{ font-family: "BookSerif"; font-weight: bold; src: url("{serif_bold}"); }}
-@font-face {{ font-family: "BookSans"; font-weight: normal; src: url("{sans}"); }}
-@font-face {{ font-family: "BookSans"; font-weight: bold; src: url("{sans_bold}"); }}
-"""
+def _fonts_css(project) -> str:
+    """The cover's own font, with a Devanagari and a Latin face behind it."""
+    key = getattr(project.cover, "font_family", fonts.DEFAULT_COVER)
+    return fonts.stack_css(key, "Cover")
 
 
 def _element_html(element: proj.CoverElement, geometry: calc.CoverGeometry) -> str:
@@ -221,12 +214,12 @@ def build_cover_html(project: proj.Project) -> str:
                    for element in project.cover.elements)
     body += _strokes_html(project, geometry)
     css = f"""
-{_fonts_css()}
+{_fonts_css(project)}
 @page {{ size: {_mm(geometry.total_w)} {_mm(geometry.total_h)}; margin: 0; }}
 html, body {{ margin: 0; padding: 0; }}
 body {{ position: relative; width: {_mm(geometry.total_w)};
         height: {_mm(geometry.total_h)};
-        font-family: "BookSerif";
+        font-family: {fonts.stack(getattr(project.cover, "font_family", fonts.DEFAULT_COVER), "Cover")};
         background: {_cmyk(project.cover.background)}; }}
 .panel {{ position: absolute; }}
 .picture {{ position: absolute; background: {_cmyk(col.make_color("Light Grey"))};

@@ -1,0 +1,30 @@
+PASS
+
+Laying out the interior with WeasyPrint
+Interior written: 97 pages
+Drawing a 308.4 by 216.0 mm wrap
+Interior: 97 pages, 148.0 by 210.0 mm, CMYK operations 145, RGB operations 0
+Cover: 308.4 by 216.0 mm, spine 6.38 mm, CMYK operations 11, RGB operations 0
+note: The barcode on the back cover is a placeholder box, not a real barcode. The ISBN barcode has to be generated and pasted in before the cover goes to press.
+font: Noto Serif Devanagari regular NotoSerifDevanagari-Regular.ttf, 272 characters, all probe glyphs present
+font: Noto Serif Devanagari bold NotoSerifDevanagari-Bold.ttf, 272 characters, all probe glyphs present
+font: Noto Sans Devanagari regular NotoSansDevanagari-Regular.ttf, 272 characters, all probe glyphs present
+font: Noto Sans Devanagari bold NotoSansDevanagari-Bold.ttf, 272 characters, all probe glyphs present
+font: Tiro Devanagari regular TiroDevanagariMarathi-Regular.ttf, 481 characters, all probe glyphs present
+font: Tiro Devanagari bold TiroDevanagariMarathi-Regular.ttf, 481 characters, all probe glyphs present
+font: Mukta regular Mukta-Regular.ttf, 652 characters, all probe glyphs present
+font: Mukta bold Mukta-Bold.ttf, 652 characters, all probe glyphs present
+font: Rozha One regular RozhaOne-Regular.ttf, 481 characters, all probe glyphs present
+font: Rozha One bold RozhaOne-Regular.ttf, 481 characters, all probe glyphs present
+font: Kalam regular Kalam-Regular.ttf, 1026 characters, all probe glyphs present
+font: Kalam bold Kalam-Bold.ttf, 1026 characters, all probe glyphs present
+font: Yatra One regular YatraOne-Regular.ttf, 439 characters, all probe glyphs present
+font: Yatra One bold YatraOne-Regular.ttf, 439 characters, all probe glyphs present
+font: EB Garamond regular EBGaramond-Regular.ttf, 2091 characters, all probe glyphs present
+font: EB Garamond bold EBGaramond-Bold.ttf, 2091 characters, all probe glyphs present
+font: Lora regular Lora-Regular.ttf, 778 characters, all probe glyphs present
+font: Lora bold Lora-Bold.ttf, 778 characters, all probe glyphs present
+font: Source Serif regular SourceSerif-Regular.ttf, 918 characters, all probe glyphs present
+font: Source Serif bold SourceSerif-Bold.ttf, 918 characters, all probe glyphs present
+font: 8 SIL Open Font License files beside the fonts (ebgaramond-OFL.txt, kalam-OFL.txt, lora-OFL.txt, mukta-OFL.txt, rozhaone-OFL.txt, sourceserif4-OFL.txt, tirodevanagarimarathi-OFL.txt, yatraone-OFL.txt)
+PASS: both PDFs were written, are CMYK, the cover is a wrap, and every bundled font has its files, its licence and its glyphs.

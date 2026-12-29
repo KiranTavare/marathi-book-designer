@@ -1,0 +1,19 @@
+Naynit Serif
+============
+
+"Naynit Serif" is a modified version of the typeface Lora, made for this app.
+
+Original: Lora, by Cyreal (https://github.com/cyrealtype/Lora-Cyrillic),
+distributed under the SIL Open Font License, Version 1.1. The full licence
+text is beside this file as lora-OFL.txt.
+
+Modification: the two static instances (Regular and Bold) were generated from
+the upstream variable font with fontTools, and the internal family name was
+changed from "Lora" to "Naynit Serif". Lora carries a Reserved Font Name, so
+the modified files must not use the reserved name; renaming them is what the
+licence requires.
+
+No other change was made to the outlines, the metrics or the glyph set.
+
+The modified files remain under the SIL Open Font License, Version 1.1, and
+may be embedded in documents and bundled with this application.

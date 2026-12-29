@@ -16,6 +16,7 @@ import colors as col
 import interior_weasy
 import project as proj
 import ui_dialogs
+import ui_fontchoice
 
 
 class InteriorPanel(ScrolledPanel):
@@ -124,14 +125,17 @@ class InteriorPanel(ScrolledPanel):
         grid = wx.FlexGridSizer(cols=2, vgap=4, hgap=8)
         grid.AddGrowableCol(1, 1)
 
-        self.body_font = wx.Choice(
-            self, choices=["Serif, Noto Serif Devanagari",
-                           "Sans, Noto Sans Devanagari"])
-        self.body_font.SetName("Body font")
+        self.body_font = ui_fontchoice.FontChoice(
+            self, "Body font", self._on_font_pick)
         grid.Add(wx.StaticText(self, label="Body font"), 0,
                  wx.ALIGN_CENTER_VERTICAL)
         grid.Add(self.body_font, 1, wx.EXPAND)
-        self.body_font.Bind(wx.EVT_CHOICE, self._on_type)
+
+        self.heading_font = ui_fontchoice.FontChoice(
+            self, "Chapter heading font", self._on_font_pick)
+        grid.Add(wx.StaticText(self, label="Chapter heading font"), 0,
+                 wx.ALIGN_CENTER_VERTICAL)
+        grid.Add(self.heading_font, 1, wx.EXPAND)
 
         self.body_size = wx.SpinCtrlDouble(self, min=6, max=24, inc=0.5,
                                            initial=11)
@@ -240,7 +244,8 @@ class InteriorPanel(ScrolledPanel):
                               if str(interior.gsm) in gsm_values else 2)
         for name, spin in self.margins.items():
             spin.SetValue(getattr(interior, name))
-        self.body_font.SetSelection(0 if interior.body_font == "serif" else 1)
+        self.body_font.set_key(interior.body_font)
+        self.heading_font.set_key(interior.heading_font)
         self.body_size.SetValue(interior.body_size_pt)
         self.leading.SetValue(interior.leading_pt)
         self.heading_size.SetValue(interior.heading_size_pt)
@@ -329,9 +334,16 @@ class InteriorPanel(ScrolledPanel):
             f"Text block {block.width_mm:.1f} millimetres wide. Inner margin "
             f"{block.inner_mm:.1f}, outer {block.outer_mm:.1f}.")
 
+    def _on_font_pick(self, key: str) -> None:
+        interior = self.frame.project.interior
+        interior.body_font = self.body_font.key()
+        interior.heading_font = self.heading_font.key()
+        self.frame.mark_dirty()
+
     def _on_type(self, event) -> None:
         interior = self.frame.project.interior
-        interior.body_font = "serif" if self.body_font.GetSelection() == 0 else "sans"
+        interior.body_font = self.body_font.key()
+        interior.heading_font = self.heading_font.key()
         interior.body_size_pt = self.body_size.GetValue()
         interior.leading_pt = self.leading.GetValue()
         interior.heading_size_pt = self.heading_size.GetValue()

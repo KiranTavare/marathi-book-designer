@@ -54,22 +54,19 @@ def _css(project: proj.Project) -> str:
     interior = project.interior
     trim_w, trim_h = project.trim_mm()
     block = project.text_block()
-    body_family = "BookSerif" if interior.body_font == "serif" else "BookSans"
+    body_key = interior.body_font
+    heading_key = interior.heading_font
     text_ink = _cmyk(interior.text_color)
-    serif = _font_url(fonts.font_path("serif", ""))
-    serif_bold = _font_url(fonts.font_path("serif", "B") or fonts.font_path("serif", ""))
-    sans = _font_url(fonts.font_path("sans", ""))
-    sans_bold = _font_url(fonts.font_path("sans", "B") or fonts.font_path("sans", ""))
+    # The chosen family first, then a Devanagari face, then a Latin face. That
+    # chain is what keeps a mixed paragraph whole: an English word inside a
+    # Marathi sentence, or Devanagari inside an English book, is caught by the
+    # next family instead of printing as a blank or a box.
+    body_stack = fonts.stack(body_key, "Body")
+    heading_stack = fonts.stack(heading_key, "Head")
 
     return f"""
-@font-face {{ font-family: "BookSerif"; font-weight: normal;
-             src: url("{serif}"); }}
-@font-face {{ font-family: "BookSerif"; font-weight: bold;
-             src: url("{serif_bold}"); }}
-@font-face {{ font-family: "BookSans"; font-weight: normal;
-             src: url("{sans}"); }}
-@font-face {{ font-family: "BookSans"; font-weight: bold;
-             src: url("{sans_bold}"); }}
+{fonts.stack_css(body_key, "Body")}
+{fonts.stack_css(heading_key, "Head")}
 
 @page {{
   size: {_mm(trim_w)} {_mm(trim_h)};
@@ -77,7 +74,7 @@ def _css(project: proj.Project) -> str:
   margin-bottom: {_mm(block.bottom_mm)};
   @bottom-center {{
     content: counter(page);
-    font-family: "BookSans";
+    font-family: {heading_stack};
     font-size: 9pt;
     color: {text_ink};
   }}
@@ -91,13 +88,13 @@ def _css(project: proj.Project) -> str:
    then prints the numbers the reader will actually find on the page. */
 @page front {{ }}
 
-html {{ font-family: "{body_family}"; font-size: {interior.body_size_pt:g}pt;
+html {{ font-family: {body_stack}; font-size: {interior.body_size_pt:g}pt;
         line-height: {interior.leading_pt / interior.body_size_pt:.3f};
         color: {text_ink}; }}
 body {{ margin: 0; }}
 p {{ margin: 0 0 {calc.pt_to_mm(interior.leading_pt) * 0.45:.2f}mm 0;
      text-align: justify; }}
-h1, h2 {{ font-family: "BookSans"; font-weight: bold; text-align: center;
+h1, h2 {{ font-family: {heading_stack}; font-weight: bold; text-align: center;
           margin: 0 0 6mm 0; }}
 h1 {{ font-size: {interior.heading_size_pt:g}pt; }}
 .chapter {{ break-before: right; }}
@@ -106,11 +103,11 @@ h1 {{ font-size: {interior.heading_size_pt:g}pt; }}
   height: {block.height_mm:.2f}mm; display: flex; flex-direction: column;
   justify-content: space-between; }}
 .title-page .top {{ padding-top: {block.height_mm * 0.16:.1f}mm; }}
-.title-page .book-title {{ font-family: "BookSans"; font-weight: bold;
+.title-page .book-title {{ font-family: {heading_stack}; font-weight: bold;
   font-size: {max(20.0, min(34.0, interior.heading_size_pt * 1.8)):g}pt;
   margin: 0 0 6mm 0; }}
 .title-page .subtitle {{ font-size: 14pt; margin: 0 0 4mm 0; }}
-.title-page .author {{ font-family: "BookSans"; font-weight: bold;
+.title-page .author {{ font-family: {heading_stack}; font-weight: bold;
   font-size: 15pt; }}
 .title-page .publisher {{ font-size: 10pt; }}
 .spacer {{ height: {block.height_mm * 0.55:.1f}mm; }}

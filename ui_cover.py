@@ -13,12 +13,14 @@ import wx
 from wx.lib.scrolledpanel import ScrolledPanel
 
 import calculations as calc
+import fonts
 import a11y
 import colors as col
 import image_ops
 import project as proj
 import ui_brush
 import ui_dialogs
+import ui_fontchoice
 
 KINDS = {"text": "Text", "panel": "Colour panel", "image": "Picture",
          "shape": "Shape"}
@@ -285,6 +287,14 @@ class CoverPanel(ScrolledPanel):
         self.guides.Bind(wx.EVT_CHECKBOX, self._on_guides)
         box.Add(self.guides, 0, wx.ALL, 6)
 
+        font_row = wx.BoxSizer(wx.HORIZONTAL)
+        self.cover_font = ui_fontchoice.FontChoice(
+            self, "Cover text font", self._on_cover_font)
+        font_row.Add(wx.StaticText(self, label="Cover text font"), 0,
+                     wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+        font_row.Add(self.cover_font, 1, wx.EXPAND)
+        box.Add(font_row, 0, wx.EXPAND | wx.ALL, 6)
+
         row = wx.BoxSizer(wx.HORIZONTAL)
         self.picture_label = wx.StaticText(self, label="Front cover picture: none")
         self.picture_label.SetName("Front cover picture")
@@ -331,6 +341,7 @@ class CoverPanel(ScrolledPanel):
         self.spine_colour.set_colour(cover.spine_color)
         self.barcode.SetValue(cover.show_barcode)
         self.guides.SetValue(cover.export_guides)
+        self.cover_font.set_key(getattr(cover, "font_family", fonts.DEFAULT_COVER))
         self.preset.SetSelection(proj.PRESETS.index(cover.preset)
                                  if cover.preset in proj.PRESETS else 0)
         self._update_picture_label()
@@ -830,6 +841,11 @@ class CoverPanel(ScrolledPanel):
         self.frame.announce(f"Spine set to "
                             f"{self.spine_override.GetValue():.2f} millimetres "
                             "from the press.")
+
+    def _on_cover_font(self, key: str) -> None:
+        self.frame.project.cover.font_family = key
+        self.frame.mark_dirty()
+        self.refresh_canvas()
 
     def _on_bleed(self, event) -> None:
         self.frame.project.cover.bleed_mm = self.bleed.GetValue()
