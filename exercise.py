@@ -50,7 +50,7 @@ def sample_project() -> proj.Project:
     d.title = "पाण्यावरची अक्षरे"
     d.subtitle = "कविता आणि एक कथा"
     d.author = "किरण तवरे"
-    d.publisher = "नायनीत प्रकाशन"
+    d.publisher = "नयनीत प्रकाशन"
     d.place = "औरंगाबाद"
     d.year = "२०२६"
     d.isbn = "978-93-0000-00-0"
