@@ -32,6 +32,8 @@ Everything runs on the machine. No internet, no account, no cloud.
   glue, with a manual override for the number the press gives you.
 - Full wrap: 3 mm bleed + back cover + spine + front cover + 3 mm bleed, with
   the spine and fold positions worked out for you.
+- Elements are layers: the list runs from the back to the front, there is a
+  Layer number for the chosen element, and Bring to front and Send to back.
 - Elements: text, colour panels, a picture. Each one has numeric controls for
   left, top, width, height and font size in mm and points, plus Centre, Top,
   Bottom, Align left and Align right buttons. No dragging, ever.
@@ -117,6 +119,7 @@ Delete, and Open a book from a file.
 | Ctrl+Shift+A | Add a cover element |
 | Ctrl+Delete | Delete the selected section or element |
 | Ctrl+Up / Ctrl+Down | Move the selected item up / down |
+| Ctrl+Shift+Up / Ctrl+Shift+Down | Bring the chosen cover element to the front / send it to the back |
 | Alt+P | Count the pages |
 | F1 / F2 | Shortcut list / About |
 

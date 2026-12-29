@@ -51,6 +51,8 @@ ID_ADD_ELEMENT = wx.NewIdRef()
 ID_DELETE_SELECTED = wx.NewIdRef()
 ID_MOVE_UP = wx.NewIdRef()
 ID_MOVE_DOWN = wx.NewIdRef()
+ID_BRING_FRONT = wx.NewIdRef()
+ID_SEND_BACK = wx.NewIdRef()
 ID_PAGE_DETAILS = wx.NewIdRef()
 ID_PAGE_INTERIOR = wx.NewIdRef()
 ID_PAGE_COVER = wx.NewIdRef()
@@ -89,6 +91,10 @@ SHORTCUTS: list[tuple[str, int, int, str]] = [
      "Delete the selected section or element"),
     ("Ctrl+Up", wx.ACCEL_CTRL, ID_MOVE_UP, "Move the selected item up"),
     ("Ctrl+Down", wx.ACCEL_CTRL, ID_MOVE_DOWN, "Move the selected item down"),
+    ("Ctrl+Shift+Up", wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ID_BRING_FRONT,
+     "Bring the selected cover element to the front"),
+    ("Ctrl+Shift+Down", wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ID_SEND_BACK,
+     "Send the selected cover element to the back"),
     ("Alt+P", wx.ACCEL_ALT, ID_COUNT_PAGES, "Count the pages"),
     ("F1", wx.ACCEL_NORMAL, ID_SHORTCUTS, "This list of shortcuts"),
     ("F2", wx.ACCEL_NORMAL, ID_ABOUT, "About this program"),
@@ -185,6 +191,10 @@ class MainFrame(wx.Frame):
                          "Delete selected item\tCtrl+Delete")
         edit_menu.Append(ID_MOVE_UP, "Move selected item up\tCtrl+Up")
         edit_menu.Append(ID_MOVE_DOWN, "Move selected item down\tCtrl+Down")
+        edit_menu.Append(ID_BRING_FRONT,
+                         "Bring element to front\tCtrl+Shift+Up")
+        edit_menu.Append(ID_SEND_BACK,
+                         "Send element to back\tCtrl+Shift+Down")
         menu_bar.Append(edit_menu, "Edit")
 
         view_menu = wx.Menu()
@@ -233,6 +243,10 @@ class MainFrame(wx.Frame):
                   id=ID_MOVE_UP)
         self.Bind(wx.EVT_MENU, lambda event: self.move_selected(1),
                   id=ID_MOVE_DOWN)
+        self.Bind(wx.EVT_MENU, lambda event: self.cover_panel.move_to_layer(
+            len(self.project.cover.elements) - 1), id=ID_BRING_FRONT)
+        self.Bind(wx.EVT_MENU, lambda event: self.cover_panel.move_to_layer(0),
+                  id=ID_SEND_BACK)
         self.Bind(wx.EVT_MENU, lambda event: self.show_page(0), id=ID_PAGE_DETAILS)
         self.Bind(wx.EVT_MENU, lambda event: self.show_page(1), id=ID_PAGE_INTERIOR)
         self.Bind(wx.EVT_MENU, lambda event: self.show_page(2), id=ID_PAGE_COVER)

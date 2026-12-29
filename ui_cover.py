@@ -164,9 +164,9 @@ class CoverPanel(ScrolledPanel):
             self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL, size=(-1, 170))
         self.elements.SetName("Cover elements")
         for index, (title, width) in enumerate((
-                ("Element", 190), ("Type", 110), ("Sits on", 110),
-                ("Left mm", 75), ("Top mm", 75), ("Width mm", 80),
-                ("Font pt", 70), ("Colour", 190))):
+                ("Layer", 55), ("Element", 190), ("Type", 110),
+                ("Sits on", 110), ("Left mm", 75), ("Top mm", 75),
+                ("Width mm", 80), ("Font pt", 70), ("Colour", 190))):
             self.elements.InsertColumn(index, title, width=width)
         self.elements.Bind(wx.EVT_LIST_ITEM_SELECTED, self._on_select_element)
         box.Add(self.elements, 1, wx.EXPAND | wx.ALL, 6)
@@ -196,6 +196,24 @@ class CoverPanel(ScrolledPanel):
             button.Bind(wx.EVT_BUTTON, handler)
             align.Add(button, 0, wx.RIGHT, 6)
         box.Add(align, 0, wx.ALL, 6)
+
+        # Front to back. The list above is the stack, lowest layer first, and
+        # this row is the keyboard way to put one piece in front of another
+        # without pressing Move up ten times.
+        layer_row = wx.BoxSizer(wx.HORIZONTAL)
+        layer_row.Add(wx.StaticText(self, label="Layer, 1 is the back"), 0,
+                      wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+        self.layer = wx.SpinCtrl(self, min=1, max=1, initial=1)
+        self.layer.SetName("Layer of the selected element, 1 is the back")
+        self.layer.Bind(wx.EVT_SPINCTRL, self._on_layer_changed)
+        layer_row.Add(self.layer, 0, wx.RIGHT, 6)
+        self.bring_front = wx.Button(self, label="Bring to front")
+        self.bring_front.Bind(wx.EVT_BUTTON, self._on_bring_front)
+        layer_row.Add(self.bring_front, 0, wx.RIGHT, 6)
+        self.send_back = wx.Button(self, label="Send to back")
+        self.send_back.Bind(wx.EVT_BUTTON, self._on_send_back)
+        layer_row.Add(self.send_back, 0, wx.RIGHT, 6)
+        box.Add(layer_row, 0, wx.ALL, 6)
 
         grid = wx.FlexGridSizer(cols=2, vgap=4, hgap=8)
         grid.AddGrowableCol(1, 1)
@@ -321,16 +339,17 @@ class CoverPanel(ScrolledPanel):
         geometry = self.frame.project.geometry()
         self.elements.DeleteAllItems()
         for index, element in enumerate(elements):
-            self.elements.InsertItem(index, element.label or "(no name)")
-            self.elements.SetItem(index, 1, KINDS.get(element.kind, element.kind))
-            self.elements.SetItem(index, 2, ANCHORS.get(element.anchor,
+            self.elements.InsertItem(index, f"{index + 1}")
+            self.elements.SetItem(index, 1, element.label or "(no name)")
+            self.elements.SetItem(index, 2, KINDS.get(element.kind, element.kind))
+            self.elements.SetItem(index, 3, ANCHORS.get(element.anchor,
                                                         element.anchor))
-            self.elements.SetItem(index, 3, f"{element.abs_x_mm(geometry):.1f}")
-            self.elements.SetItem(index, 4, f"{element.y_mm:.1f}")
-            self.elements.SetItem(index, 5, f"{element.w_mm:.1f}")
-            self.elements.SetItem(index, 6, f"{element.font_pt:g}"
+            self.elements.SetItem(index, 4, f"{element.abs_x_mm(geometry):.1f}")
+            self.elements.SetItem(index, 5, f"{element.y_mm:.1f}")
+            self.elements.SetItem(index, 6, f"{element.w_mm:.1f}")
+            self.elements.SetItem(index, 7, f"{element.font_pt:g}"
                                   if element.kind == "text" else "")
-            self.elements.SetItem(index, 7, col.describe(element.color))
+            self.elements.SetItem(index, 8, col.describe(element.color))
         if select is not None and 0 <= select < len(elements):
             self.elements.Select(select)
             self.elements.Focus(select)
@@ -369,6 +388,9 @@ class CoverPanel(ScrolledPanel):
         self.valign_choice.Enable(enabled)
         self.element_colour.Enable(enabled)
         self.element_text.Enable(enabled)
+        self.layer.Enable(enabled)
+        self.bring_front.Enable(enabled)
+        self.send_back.Enable(enabled)
         if element is None:
             self._fill_picture_fields(None)
             return
@@ -388,6 +410,7 @@ class CoverPanel(ScrolledPanel):
         self.element_text.SetValue(element.text)
         self._loading = was
         self._fill_picture_fields(element)
+        self._show_layer(element)
 
     def _selected_element(self) -> proj.CoverElement | None:
         index = self.elements.GetFirstSelected()
@@ -554,6 +577,20 @@ class CoverPanel(ScrolledPanel):
             element.bg_color or col.make_color("White"))
         self._loading = was
 
+    def _show_layer(self, element) -> None:
+        """Put the chosen element's place in the stack into the layer box."""
+        elements = self.frame.project.cover.elements
+        count = max(1, len(elements))
+        was = self._loading
+        self._loading = True
+        self.layer.SetRange(1, count)
+        try:
+            index = elements.index(element)
+        except ValueError:
+            index = 0
+        self.layer.SetValue(index + 1)
+        self._loading = was
+
     def _update_picture_label(self) -> None:
         path = self.frame.project.cover.front_image_path.strip()
         self.picture_label.SetLabel(
@@ -681,7 +718,13 @@ class CoverPanel(ScrolledPanel):
         self._fill_fields()
         element = self._selected_element()
         if element is not None:
-            self.frame.announce(element.describe())
+            elements = self.frame.project.cover.elements
+            try:
+                place = elements.index(element) + 1
+            except ValueError:
+                place = 1
+            self.frame.announce(
+                f"Layer {place} of {len(elements)}. " + element.describe())
 
     def _on_add_element(self, event) -> None:
         dialog = ui_dialogs.ElementDialog(self, None, self.frame.project.geometry())
@@ -741,6 +784,37 @@ class CoverPanel(ScrolledPanel):
 
     def _on_move_down(self, event) -> None:
         self._move(1)
+
+    def _on_layer_changed(self, event) -> None:
+        if self._loading:
+            return
+        self.move_to_layer(int(self.layer.GetValue()) - 1)
+
+    def _on_bring_front(self, event) -> None:
+        self.move_to_layer(len(self.frame.project.cover.elements) - 1)
+
+    def _on_send_back(self, event) -> None:
+        self.move_to_layer(0)
+
+    def move_to_layer(self, target: int) -> None:
+        """Put the chosen element at a place in the stack, counting from the back."""
+        elements = self.frame.project.cover.elements
+        index = self.elements.GetFirstSelected()
+        if not (0 <= index < len(elements)):
+            self.frame.announce("Choose an element in the list first.",
+                                interrupt=True)
+            return
+        target = max(0, min(len(elements) - 1, int(target)))
+        if target == index:
+            self.frame.announce(f"Already at layer {index + 1}.", interrupt=True)
+            return
+        element = elements.pop(index)
+        elements.insert(target, element)
+        self.frame.mark_dirty()
+        self.refresh_elements(target)
+        self.frame.announce(
+            f"{element.label or 'The element'} is now at layer {target + 1} "
+            f"of {len(elements)}.", interrupt=True)
 
     def _on_field_changed(self, event) -> None:
         if self._loading:

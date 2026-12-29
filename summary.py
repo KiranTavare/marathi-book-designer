@@ -170,6 +170,12 @@ def _element_line(element: proj.CoverElement,
     geometry = project.geometry()
     x = element.abs_x_mm(geometry)
     kind = "Text" if element.kind == "text" else "Panel"
+    elements = project.cover.elements
+    try:
+        place = elements.index(element) + 1
+        layer = f"layer {place} of {len(elements)}"
+    except ValueError:
+        layer = "layer unknown"
     if element.kind == "text":
         words = element.text.strip().replace("\n", " ")
         if len(words) > 60:
@@ -179,6 +185,7 @@ def _element_line(element: proj.CoverElement,
         body = f'{kind} "{element.label or "untitled"}"'
     parts = [
         body,
+        layer,
         f"{_mm(element.w_mm)} wide by {_mm(element.h_mm)} high",
         f"left edge {_mm(x)}",
         f"top {_mm(element.y_mm)}",

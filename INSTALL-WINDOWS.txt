@@ -131,6 +131,7 @@ and which screen reader connection it found.
     Alt+A  add a section        Ctrl+Shift+A  add a cover element
     Ctrl+Delete  delete the selected item
     Ctrl+Up / Ctrl+Down  move the selected item
+    Ctrl+Shift+Up / Ctrl+Shift+Down  bring to front / send to back
 
 
 8. IF IT WILL NOT START
