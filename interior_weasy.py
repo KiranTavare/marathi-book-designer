@@ -61,6 +61,15 @@ def _css(project: proj.Project) -> str:
     # chain is what keeps a mixed paragraph whole: an English word inside a
     # Marathi sentence, or Devanagari inside an English book, is caught by the
     # next family instead of printing as a blank or a box.
+    # Numbering: with front matter counted, the folios run straight through.
+    # When it is not counted, the body starts again at one, which needs a named
+    # page whose counter is reset; a counter-reset on the section itself does
+    # nothing in WeasyPrint.
+    if interior.number_front_matter:
+        page_numbering_css = ""
+    else:
+        page_numbering_css = ("@page body { counter-reset: page 1; }\n"
+                              "section.body-numbered { page: body; }")
     body_stack = fonts.stack(body_key, "Body")
     heading_stack = fonts.stack(heading_key, "Head")
 
@@ -82,6 +91,7 @@ def _css(project: proj.Project) -> str:
 @page :right {{ margin-left: {_mm(block.inner_mm)}; margin-right: {_mm(block.outer_mm)}; }}
 @page :left  {{ margin-left: {_mm(block.outer_mm)}; margin-right: {_mm(block.inner_mm)}; }}
 
+{page_numbering_css}
 @page title {{ @bottom-center {{ content: none; }} }}
 @page :blank {{ @bottom-center {{ content: none; }} }}
 /* Front matter keeps the same arabic folios as the body: the contents page
@@ -224,8 +234,13 @@ def build_html(project: proj.Project) -> str:
             if starts_odd:
                 klass += " chapter"
             if not body_started and section.kind in ("chapter", "poem", "preface"):
+                # The first piece of the book keeps its page break. It used to
+                # lose it, on the assumption that the front matter always ends
+                # at the foot of a page; when a contents page came last, the
+                # first poem then began underneath the contents list.
                 body_started = True
-                klass = klass.replace(" chapter", "")
+                if not interior.number_front_matter:
+                    klass += " body-numbered"
                 heading = heading.replace("<h1>", '<h1 class="body-first">')
             parts.append(
                 f'<section class="{klass.strip()}" id="{anchor(index)}">'
