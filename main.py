@@ -58,6 +58,7 @@ ID_PAGE_INTERIOR = wx.NewIdRef()
 ID_PAGE_COVER = wx.NewIdRef()
 ID_SUMMARY = wx.NewIdRef()
 ID_PICTURE_SUMMARY = wx.NewIdRef()
+ID_READ_DRAWING = wx.NewIdRef()
 ID_CONTRAST = wx.NewIdRef()
 ID_COUNT_PAGES = wx.NewIdRef()
 ID_SHORTCUTS = wx.NewIdRef()
@@ -83,6 +84,8 @@ SHORTCUTS: list[tuple[str, int, int, str]] = [
     ("Alt+R", wx.ACCEL_ALT, ID_SUMMARY, "Read cover summary"),
     ("Alt+I", wx.ACCEL_ALT, ID_PICTURE_SUMMARY,
      "Read the picture summary for the chosen element"),
+    ("Alt+B", wx.ACCEL_ALT, ID_READ_DRAWING,
+     "Read what has been drawn with the brush"),
     ("Alt+C", wx.ACCEL_ALT, ID_CONTRAST, "Colour contrast checker"),
     ("Alt+A", wx.ACCEL_ALT, ID_ADD_SECTION, "Add a book section"),
     ("Ctrl+Shift+A", wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ID_ADD_ELEMENT,
@@ -205,6 +208,7 @@ class MainFrame(wx.Frame):
         view_menu.Append(ID_SUMMARY, "Read cover summary\tAlt+R")
         view_menu.Append(ID_PICTURE_SUMMARY,
                          "Read picture summary\tAlt+I")
+        view_menu.Append(ID_READ_DRAWING, "Read the drawing\tAlt+B")
         view_menu.Append(ID_CONTRAST, "Colour contrast checker\tAlt+C")
         menu_bar.Append(view_menu, "View")
 
@@ -254,6 +258,8 @@ class MainFrame(wx.Frame):
                   id=ID_SUMMARY)
         self.Bind(wx.EVT_MENU, lambda event: self.read_picture_summary(),
                   id=ID_PICTURE_SUMMARY)
+        self.Bind(wx.EVT_MENU, lambda event: self.read_drawing(),
+                  id=ID_READ_DRAWING)
         self.Bind(wx.EVT_MENU, lambda event: self.contrast_check(),
                   id=ID_CONTRAST)
         self.Bind(wx.EVT_MENU, lambda event: self.count_pages(), id=ID_COUNT_PAGES)
@@ -607,6 +613,11 @@ class MainFrame(wx.Frame):
         """Alt+I: what has been done to the picture on the chosen element."""
         self.show_page(2)
         self.cover_panel._on_read_picture(None)
+
+    def read_drawing(self) -> None:
+        """Alt+B: what has been drawn with the brush, in words."""
+        self.show_page(2)
+        self.cover_panel._on_read_drawing(None)
 
     def contrast_check(self) -> None:
         dialog = ui_dialogs.ContrastDialog(

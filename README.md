@@ -44,6 +44,11 @@ Everything runs on the machine. No internet, no account, no cloud.
   WeasyPrint has no outline of its own, so the outline is drawn the old way:
   the same words in the outline colour nudged around the real ones, with the
   real words on top.
+- A freehand brush: draw with the mouse on the cover, in any ink, at any
+  thickness, with an eraser that paints the paper colour back on. The
+  strokes are saved with the book, printed in CMYK, and Alt+B reads back
+  what has been drawn. Removing the last stroke and clearing them all are
+  buttons; drawing itself is the one thing here that needs a mouse.
 - Pictures, worked on inside the program: crop by numbers, brightness, contrast
   and saturation, greyscale, blur in millimetres, a colour overlay, and removal
   of a background colour with a tolerance. Every one of those is a named number
@@ -121,6 +126,7 @@ Delete, and Open a book from a file.
 | Alt+1 / Alt+2 / Alt+3 | Book details / Book interior / Cover |
 | Alt+R | Read cover summary |
 | Alt+I | Read the picture summary for the chosen element |
+| Alt+B | Read what has been drawn with the brush |
 | Alt+C | Colour contrast checker |
 | Alt+A | Add a book section |
 | Ctrl+Shift+A | Add a cover element |

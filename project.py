@@ -367,6 +367,10 @@ class CoverSettings:
     preset: str = "Classic centre"
     export_guides: bool = True
     elements: list[CoverElement] = field(default_factory=list)
+    # Freehand brush strokes: each one a colour, a width in millimetres, whether
+    # it is an eraser, and the points it went through, in millimetres on the
+    # whole wrap. They sit on top of everything else.
+    strokes: list[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         data = asdict(self)
@@ -396,6 +400,7 @@ class CoverSettings:
             export_guides=_bool(data.get("export_guides"), True),
             elements=[CoverElement.from_dict(e)
                       for e in (data.get("elements") or [])],
+            strokes=list(data.get("strokes") or []),
         )
         if settings.spine_mode not in SPINE_MODES:
             settings.spine_mode = "auto"

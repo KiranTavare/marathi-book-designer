@@ -17,6 +17,7 @@ import a11y
 import colors as col
 import image_ops
 import project as proj
+import ui_brush
 import ui_dialogs
 
 KINDS = {"text": "Text", "panel": "Colour panel", "image": "Picture",
@@ -39,6 +40,7 @@ class CoverPanel(ScrolledPanel):
         outer.Add(self._build_picture_box(), 0, wx.EXPAND | wx.ALL, 8)
         outer.Add(self._build_elements_box(), 1, wx.EXPAND | wx.ALL, 8)
         outer.Add(self._build_effects_box(), 0, wx.EXPAND | wx.ALL, 8)
+        outer.Add(self._build_brush_box(), 0, wx.EXPAND | wx.ALL, 8)
         outer.Add(self._build_export_box(), 0, wx.EXPAND | wx.ALL, 8)
 
         self.SetSizer(outer)
@@ -334,6 +336,7 @@ class CoverPanel(ScrolledPanel):
         self._update_picture_label()
         self.refresh_elements()
         self.refresh_labels()
+        self.refresh_canvas()
         self._loading = False
 
     def refresh_elements(self, select: int | None = None) -> None:
@@ -680,6 +683,89 @@ class CoverPanel(ScrolledPanel):
         self.shadow_colour.set_colour(
             element.shadow_color or col.make_color("Black"))
         self._loading = was
+
+    # ---------------------------------------------------------------- the brush
+    def _build_brush_box(self) -> wx.Sizer:
+        box = wx.StaticBoxSizer(wx.StaticBox(self, label="Brush"), wx.VERTICAL)
+
+        row = wx.BoxSizer(wx.HORIZONTAL)
+        row.Add(wx.StaticText(self, label="Brush colour"), 0,
+                wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+        self.brush_colour = ui_dialogs.ColourButton(
+            self, col.make_color("Black"), self._on_brush_colour)
+        row.Add(self.brush_colour, 0, wx.RIGHT, 10)
+        row.Add(wx.StaticText(self, label="Thickness, millimetres"), 0,
+                wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+        self.brush_width = wx.SpinCtrlDouble(
+            self, min=0.3, max=40, inc=0.5, initial=2)
+        self.brush_width.SetDigits(1)
+        self.brush_width.SetName("Brush thickness, millimetres")
+        row.Add(self.brush_width, 0, wx.RIGHT, 10)
+        self.eraser = wx.CheckBox(self, label="Eraser, paints the paper colour")
+        self.eraser.SetName("Eraser, paints the paper colour")
+        row.Add(self.eraser, 0, wx.ALIGN_CENTER_VERTICAL)
+        box.Add(row, 0, wx.ALL, 6)
+
+        buttons = wx.BoxSizer(wx.HORIZONTAL)
+        for label, handler in (
+                ("Remove the last stroke", self._on_undo_stroke),
+                ("Clear all strokes", self._on_clear_strokes),
+                ("Read the drawing", self._on_read_drawing)):
+            button = wx.Button(self, label=label)
+            button.Bind(wx.EVT_BUTTON, handler)
+            buttons.Add(button, 0, wx.RIGHT, 6)
+        box.Add(buttons, 0, wx.ALL, 6)
+
+        self.brush_hint = wx.StaticText(
+            self,
+            label="Draw with the mouse in the box below. The strokes are saved "
+                  "with the book and printed on the cover.")
+        self.brush_hint.SetName("How to use the brush")
+        box.Add(self.brush_hint, 0, wx.LEFT | wx.BOTTOM, 6)
+
+        self.canvas = ui_brush.BrushCanvas(self, self.frame)
+        box.Add(self.canvas, 0, wx.ALL, 6)
+        return box
+
+    def _on_brush_colour(self, colour: dict) -> None:
+        self.frame.announce("Brush colour " + col.describe(colour))
+
+    def _on_undo_stroke(self, event) -> None:
+        cover = self.frame.project.cover
+        if not cover.strokes:
+            self.frame.announce("Nothing has been drawn yet.", interrupt=True)
+            return
+        cover.strokes.pop()
+        self.frame.mark_dirty()
+        self.canvas.Refresh()
+        self.frame.announce(
+            f"Last stroke removed. {len(cover.strokes)} strokes left.",
+            interrupt=True)
+
+    def _on_clear_strokes(self, event) -> None:
+        cover = self.frame.project.cover
+        if not cover.strokes:
+            self.frame.announce("Nothing has been drawn yet.", interrupt=True)
+            return
+        answer = wx.MessageDialog(
+            self, "Remove every brush stroke from the cover?",
+            "Clear the drawing", wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION)
+        reply = answer.ShowModal()
+        answer.Destroy()
+        if reply != wx.YES:
+            return
+        cover.strokes = []
+        self.frame.mark_dirty()
+        self.canvas.Refresh()
+        self.frame.announce("All brush strokes removed.", interrupt=True)
+
+    def _on_read_drawing(self, event) -> None:
+        self.frame.announce(
+            ui_brush.describe_strokes(self.frame.project.cover), interrupt=True)
+
+    def refresh_canvas(self) -> None:
+        if getattr(self, "canvas", None) is not None:
+            self.canvas.Refresh()
 
     def _show_layer(self, element) -> None:
         """Put the chosen element's place in the stack into the layer box."""

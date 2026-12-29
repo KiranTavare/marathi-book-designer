@@ -132,6 +132,48 @@ def _text_with_effects(element, style: list[str]) -> str:
     return "".join(parts)
 
 
+def _strokes_html(project: proj.Project,
+                  geometry: calc.CoverGeometry) -> str:
+    """The freehand brush strokes, drawn on top of everything else.
+
+    Each stroke becomes a run of round dots of the brush's own width, spaced
+    closely enough along the line that they touch. That keeps the drawing inside
+    the same CMYK path as the rest of the cover: WeasyPrint has no SVG colour
+    that survives as ink percentages, but a solid div with a device-cmyk
+    background does, and the PDF check counts them.
+
+    An eraser stroke is drawn in the cover's background colour, which is how a
+    printer would understand erasing: it paints the paper colour back on.
+    """
+    cover = project.cover
+    strokes = getattr(cover, "strokes", None) or []
+    if not strokes:
+        return ""
+    parts = []
+    for stroke in strokes:
+        points = stroke.get("points") or []
+        if not points:
+            continue
+        width = max(0.2, float(stroke.get("width_mm", 1.0)))
+        colour = (cover.background if stroke.get("erase")
+                  else (stroke.get("colour") or col.make_color("Black")))
+        step = max(0.4, width * 0.35)
+        dots = [(float(points[0][0]), float(points[0][1]))]
+        for index in range(1, len(points)):
+            x0, y0 = float(points[index - 1][0]), float(points[index - 1][1])
+            x1, y1 = float(points[index][0]), float(points[index][1])
+            count = int(max(abs(x1 - x0), abs(y1 - y0)) / step) + 1
+            for step_index in range(1, count + 1):
+                ratio = step_index / count
+                dots.append((x0 + (x1 - x0) * ratio, y0 + (y1 - y0) * ratio))
+        for x, y in dots:
+            parts.append(
+                f'<div class="dot" style="left: {_mm(x - width / 2)}; '
+                f'top: {_mm(y - width / 2)}; width: {_mm(width)}; '
+                f'height: {_mm(width)}; background: {_cmyk(colour)};"></div>')
+    return "".join(parts)
+
+
 def _spine_html(project: proj.Project, geometry: calc.CoverGeometry) -> str:
     cover = project.cover
     if cover.spine_mode == "none" or geometry.spine_mm <= 0:
@@ -177,6 +219,7 @@ def build_cover_html(project: proj.Project) -> str:
     geometry = project.geometry()
     body = "".join(_element_html(element, geometry)
                    for element in project.cover.elements)
+    body += _strokes_html(project, geometry)
     css = f"""
 {_fonts_css()}
 @page {{ size: {_mm(geometry.total_w)} {_mm(geometry.total_h)}; margin: 0; }}
@@ -193,6 +236,7 @@ body {{ position: relative; width: {_mm(geometry.total_w)};
 .text {{ position: absolute; display: flex; justify-content: center;
          line-height: 1.25; }}
 .text .inner {{ width: 100%; }}
+.dot {{ position: absolute; border-radius: 50%; }}
 .spine {{ position: absolute; display: flex; align-items: center;
           justify-content: center; }}
 .spine-text {{ white-space: nowrap; font-family: "BookSans";

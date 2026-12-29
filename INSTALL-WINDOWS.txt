@@ -128,6 +128,7 @@ and which screen reader connection it found.
     Alt+1/2/3  the three pages  Alt+R  read cover summary
     Alt+C  colour contrast      Alt+P  count pages
     Alt+I  read picture summary
+    Alt+B  read the drawing
     Ctrl+Shift+Up / Ctrl+Shift+Down  bring a cover element to the front / send it to the back
     Alt+A  add a section        Ctrl+Shift+A  add a cover element
     Ctrl+Delete  delete the selected item
