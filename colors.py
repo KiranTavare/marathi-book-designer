@@ -88,6 +88,21 @@ def as_cmyk(color) -> tuple[float, float, float, float]:
     raise ValueError(f"Not a colour: {color!r}")
 
 
+def as_rgb(color) -> tuple[float, float, float]:
+    """A rough screen RGB (0 to 1) for a CMYK ink.
+
+    Only the picture work needs this, to name a background colour to knock out
+    and to lay a tint over a photograph. The PDF never uses it: print colours go
+    in as ink percentages.
+    """
+    c, m, y, k = as_cmyk(color)
+    return (
+        max(0.0, 1.0 - min(1.0, c / 100.0 + k / 100.0)),
+        max(0.0, 1.0 - min(1.0, m / 100.0 + k / 100.0)),
+        max(0.0, 1.0 - min(1.0, y / 100.0 + k / 100.0)),
+    )
+
+
 def name_of(color) -> str:
     if isinstance(color, dict) and color.get("name"):
         return str(color["name"])

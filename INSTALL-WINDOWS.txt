@@ -127,6 +127,7 @@ and which screen reader connection it found.
     Ctrl+E  export interior     Ctrl+Shift+E  export cover
     Alt+1/2/3  the three pages  Alt+R  read cover summary
     Alt+C  colour contrast      Alt+P  count pages
+    Alt+I  read picture summary
     Alt+A  add a section        Ctrl+Shift+A  add a cover element
     Ctrl+Delete  delete the selected item
     Ctrl+Up / Ctrl+Down  move the selected item

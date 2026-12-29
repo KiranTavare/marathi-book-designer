@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import calculations as calc
 import colors as col
+import image_ops
 import project as proj
 
 
@@ -120,7 +121,11 @@ def cover_summary(project: proj.Project) -> str:
     front = [e for e in cover.elements
              if e.visible and e.anchor == "front" and e.kind != "image"]
     images = [e for e in cover.elements if e.visible and e.kind == "image"]
-    if cover.front_image_path.strip():
+    described = [element for element in images if element.image_path.strip()]
+    if described:
+        for element in described:
+            out.append(image_ops.describe(element))
+    elif cover.front_image_path.strip():
         out.append(f"Picture: {cover.front_image_path}.")
     elif images:
         out.append("Picture: none chosen yet, a grey placeholder box is drawn.")

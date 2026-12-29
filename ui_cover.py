@@ -15,6 +15,7 @@ from wx.lib.scrolledpanel import ScrolledPanel
 import calculations as calc
 import a11y
 import colors as col
+import image_ops
 import project as proj
 import ui_dialogs
 
@@ -34,6 +35,7 @@ class CoverPanel(ScrolledPanel):
         outer = wx.BoxSizer(wx.VERTICAL)
         outer.Add(self._build_spine_box(), 0, wx.EXPAND | wx.ALL, 8)
         outer.Add(self._build_spine_text_box(), 0, wx.EXPAND | wx.ALL, 8)
+        outer.Add(self._build_picture_box(), 0, wx.EXPAND | wx.ALL, 8)
         outer.Add(self._build_elements_box(), 1, wx.EXPAND | wx.ALL, 8)
         outer.Add(self._build_export_box(), 0, wx.EXPAND | wx.ALL, 8)
 
@@ -368,6 +370,7 @@ class CoverPanel(ScrolledPanel):
         self.element_colour.Enable(enabled)
         self.element_text.Enable(enabled)
         if element is None:
+            self._fill_picture_fields(None)
             return
         was = self._loading
         self._loading = True
@@ -384,6 +387,7 @@ class CoverPanel(ScrolledPanel):
         self.element_colour.set_colour(element.color)
         self.element_text.SetValue(element.text)
         self._loading = was
+        self._fill_picture_fields(element)
 
     def _selected_element(self) -> proj.CoverElement | None:
         index = self.elements.GetFirstSelected()
@@ -391,6 +395,164 @@ class CoverPanel(ScrolledPanel):
         if 0 <= index < len(elements):
             return elements[index]
         return None
+
+    # ------------------------------------------------------------- the picture
+    def _build_picture_box(self) -> wx.Sizer:
+        """The picture on the chosen element, and what has been done to it."""
+        box = wx.StaticBoxSizer(wx.StaticBox(self, label="Picture"), wx.VERTICAL)
+
+        self.picture_label = wx.StaticText(self, label="Picture: none chosen")
+        self.picture_label.SetName("Picture of the selected element")
+        box.Add(self.picture_label, 0, wx.ALL, 6)
+
+        buttons = wx.BoxSizer(wx.HORIZONTAL)
+        self.choose_picture = wx.Button(self, label="Choose picture...")
+        self.choose_picture.Bind(wx.EVT_BUTTON, self._on_choose_picture)
+        self.remove_picture = wx.Button(self, label="Remove picture")
+        self.remove_picture.Bind(wx.EVT_BUTTON, self._on_remove_picture)
+        self.read_picture = wx.Button(self, label="Read picture summary")
+        self.read_picture.Bind(wx.EVT_BUTTON, self._on_read_picture)
+        for button in (self.choose_picture, self.remove_picture,
+                       self.read_picture):
+            buttons.Add(button, 0, wx.RIGHT, 6)
+        box.Add(buttons, 0, wx.ALL, 6)
+
+        grid = wx.FlexGridSizer(cols=2, vgap=4, hgap=8)
+        grid.AddGrowableCol(1, 1)
+        self.picture_fields = {}
+        for name, label, low, high, digits in (
+                ("crop_left_pct", "Crop away from the left, per cent", 0, 99, 0),
+                ("crop_top_pct", "Crop away from the top, per cent", 0, 99, 0),
+                ("crop_w_pct", "Keep this much of the width, per cent", 1, 100, 0),
+                ("crop_h_pct", "Keep this much of the height, per cent", 1, 100, 0),
+                ("brightness", "Brightness, per cent", -100, 100, 0),
+                ("contrast", "Contrast, per cent", -100, 100, 0),
+                ("saturation", "Saturation, per cent", -100, 100, 0),
+                ("blur_mm", "Blur, millimetres", 0, 20, 1),
+                ("overlay_pct", "Colour overlay strength, per cent", 0, 100, 0),
+                ("bg_tolerance", "Background removal tolerance, per cent", 0, 100, 0)):
+            spin = wx.SpinCtrlDouble(self, min=low, max=high, inc=1, initial=0)
+            spin.SetDigits(digits)
+            spin.SetName(label)
+            spin.Bind(wx.EVT_SPINCTRLDOUBLE, self._on_picture_field)
+            self.picture_fields[name] = spin
+            grid.Add(wx.StaticText(self, label=label), 0,
+                     wx.ALIGN_CENTER_VERTICAL)
+            grid.Add(spin, 1, wx.EXPAND)
+
+        self.greyscale = wx.CheckBox(self, label="Greyscale")
+        self.greyscale.Bind(wx.EVT_CHECKBOX, self._on_picture_field)
+        grid.Add(wx.StaticText(self, label="Colour"), 0, wx.ALIGN_CENTER_VERTICAL)
+        grid.Add(self.greyscale, 1, wx.EXPAND)
+
+        grid.Add(wx.StaticText(self, label="Colour overlay"), 0,
+                 wx.ALIGN_CENTER_VERTICAL)
+        self.overlay_colour = ui_dialogs.ColourButton(
+            self, col.make_color("Cream"), self._on_overlay_colour)
+        grid.Add(self.overlay_colour, 1, wx.EXPAND)
+
+        grid.Add(wx.StaticText(self, label="Background colour to remove"), 0,
+                 wx.ALIGN_CENTER_VERTICAL)
+        self.background_colour = ui_dialogs.ColourButton(
+            self, col.make_color("White"), self._on_background_colour)
+        grid.Add(self.background_colour, 1, wx.EXPAND)
+        box.Add(grid, 0, wx.EXPAND | wx.ALL, 6)
+        return box
+
+    def _on_choose_picture(self, event) -> None:
+        element = self._selected_element()
+        if element is None:
+            self.frame.announce(
+                "Choose an element in the list first, then choose its picture.",
+                interrupt=True)
+            return
+        dialog = wx.FileDialog(
+            self, "Choose the picture for this element",
+            wildcard="Pictures (*.jpg;*.jpeg;*.png;*.tif;*.tiff;*.bmp)|"
+                     "*.jpg;*.jpeg;*.png;*.tif;*.tiff;*.bmp|All files|*.*",
+            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST)
+        if dialog.ShowModal() != wx.ID_OK:
+            dialog.Destroy()
+            return
+        path = dialog.GetPath()
+        dialog.Destroy()
+        element.image_path = path
+        element.kind = "image"
+        self.frame.mark_dirty()
+        self.refresh_elements(self.elements.GetFirstSelected())
+        self.frame.announce(
+            f"Picture chosen: {path}. " + image_ops.describe(element),
+            interrupt=True)
+
+    def _on_remove_picture(self, event) -> None:
+        element = self._selected_element()
+        if element is None:
+            return
+        element.image_path = ""
+        self.frame.mark_dirty()
+        self.refresh_elements(self.elements.GetFirstSelected())
+        self.frame.announce("Picture removed from this element.", interrupt=True)
+
+    def _on_read_picture(self, event) -> None:
+        element = self._selected_element()
+        if element is None:
+            self.frame.announce("No element is chosen.", interrupt=True)
+            return
+        self.frame.announce(image_ops.describe(element), interrupt=True)
+
+    def _on_picture_field(self, event) -> None:
+        if self._loading:
+            return
+        element = self._selected_element()
+        if element is None:
+            return
+        for name, spin in self.picture_fields.items():
+            setattr(element, name, spin.GetValue())
+        element.greyscale = self.greyscale.GetValue()
+        self.frame.mark_dirty()
+        self.frame.announce(image_ops.describe(element))
+        self.refresh_elements(self.elements.GetFirstSelected())
+
+    def _on_overlay_colour(self, colour: dict) -> None:
+        element = self._selected_element()
+        if element is None:
+            return
+        element.overlay_color = colour
+        self.frame.mark_dirty()
+        self.frame.announce("Colour overlay " + col.describe(colour))
+
+    def _on_background_colour(self, colour: dict) -> None:
+        element = self._selected_element()
+        if element is None:
+            return
+        element.bg_color = colour
+        self.frame.mark_dirty()
+        self.frame.announce("Background colour to remove " + col.describe(colour))
+
+    def _fill_picture_fields(self, element) -> None:
+        is_picture = element is not None and element.kind == "image"
+        for spin in self.picture_fields.values():
+            spin.Enable(is_picture)
+        for control in (self.greyscale, self.overlay_colour,
+                        self.background_colour, self.choose_picture,
+                        self.remove_picture, self.read_picture):
+            control.Enable(element is not None)
+        if element is None:
+            self.picture_label.SetLabel("Picture: none chosen")
+            return
+        path = element.image_path.strip()
+        self.picture_label.SetLabel(
+            f"Picture: {path}" if path else "Picture: none chosen for this element")
+        was = self._loading
+        self._loading = True
+        for name, spin in self.picture_fields.items():
+            spin.SetValue(float(getattr(element, name, 0.0)))
+        self.greyscale.SetValue(bool(element.greyscale))
+        self.overlay_colour.set_colour(
+            element.overlay_color or col.make_color("Cream"))
+        self.background_colour.set_colour(
+            element.bg_color or col.make_color("White"))
+        self._loading = was
 
     def _update_picture_label(self) -> None:
         path = self.frame.project.cover.front_image_path.strip()

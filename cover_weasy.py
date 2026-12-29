@@ -20,6 +20,7 @@ from typing import Callable, Optional
 import calculations as calc
 import colors as col
 import fonts
+import image_ops
 import project as proj
 
 
@@ -63,6 +64,14 @@ def _element_html(element: proj.CoverElement, geometry: calc.CoverGeometry) -> s
         style.append(f"background: {_cmyk(element.color)}")
         return f'<div class="panel" style="{"; ".join(style)}"></div>'
     if element.kind == "image":
+        # The picture is prepared as a print-ready CMYK JPEG first, so what goes
+        # into the PDF is exactly what the press gets, with no RGB anywhere.
+        path = image_ops.processed_path(element)
+        if path is not None:
+            return (f'<div class="picture" style="{"; ".join(style)}">'
+                    f'<img src="{path.resolve().as_uri()}" '
+                    'style="width: 100%; height: 100%; object-fit: fill;">'
+                    '</div>')
         return (f'<div class="picture" style="{"; ".join(style)}">'
                 "PICTURE GOES HERE</div>")
     if not element.text.strip():

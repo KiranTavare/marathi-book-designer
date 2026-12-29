@@ -35,6 +35,12 @@ Everything runs on the machine. No internet, no account, no cloud.
 - Elements: text, colour panels, a picture. Each one has numeric controls for
   left, top, width, height and font size in mm and points, plus Centre, Top,
   Bottom, Align left and Align right buttons. No dragging, ever.
+- Pictures, worked on inside the program: crop by numbers, brightness, contrast
+  and saturation, greyscale, blur in millimetres, a colour overlay, and removal
+  of a background colour with a tolerance. Every one of those is a named number
+  field, and Alt+I reads back what has been done to the chosen picture. Each
+  picture is converted to CMYK before it reaches the PDF, so a photograph never
+  puts RGB into the print file.
 - Spine text, rotated 90 degrees, reading top-down or bottom-up, with its own
   size and colour, and a warning when the spine is under 6 mm.
 - Back cover blurb, author bio, price and an ISBN barcode placeholder.
@@ -105,6 +111,7 @@ Delete, and Open a book from a file.
 | Ctrl+Shift+E | Export the cover PDF |
 | Alt+1 / Alt+2 / Alt+3 | Book details / Book interior / Cover |
 | Alt+R | Read cover summary |
+| Alt+I | Read the picture summary for the chosen element |
 | Alt+C | Colour contrast checker |
 | Alt+A | Add a book section |
 | Ctrl+Shift+A | Add a cover element |

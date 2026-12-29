@@ -55,6 +55,7 @@ ID_PAGE_DETAILS = wx.NewIdRef()
 ID_PAGE_INTERIOR = wx.NewIdRef()
 ID_PAGE_COVER = wx.NewIdRef()
 ID_SUMMARY = wx.NewIdRef()
+ID_PICTURE_SUMMARY = wx.NewIdRef()
 ID_CONTRAST = wx.NewIdRef()
 ID_COUNT_PAGES = wx.NewIdRef()
 ID_SHORTCUTS = wx.NewIdRef()
@@ -78,6 +79,8 @@ SHORTCUTS: list[tuple[str, int, int, str]] = [
     ("Alt+2", wx.ACCEL_ALT, ID_PAGE_INTERIOR, "Go to Book interior"),
     ("Alt+3", wx.ACCEL_ALT, ID_PAGE_COVER, "Go to Cover"),
     ("Alt+R", wx.ACCEL_ALT, ID_SUMMARY, "Read cover summary"),
+    ("Alt+I", wx.ACCEL_ALT, ID_PICTURE_SUMMARY,
+     "Read the picture summary for the chosen element"),
     ("Alt+C", wx.ACCEL_ALT, ID_CONTRAST, "Colour contrast checker"),
     ("Alt+A", wx.ACCEL_ALT, ID_ADD_SECTION, "Add a book section"),
     ("Ctrl+Shift+A", wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ID_ADD_ELEMENT,
@@ -190,6 +193,8 @@ class MainFrame(wx.Frame):
         view_menu.Append(ID_PAGE_COVER, "Cover\tAlt+3")
         view_menu.AppendSeparator()
         view_menu.Append(ID_SUMMARY, "Read cover summary\tAlt+R")
+        view_menu.Append(ID_PICTURE_SUMMARY,
+                         "Read picture summary\tAlt+I")
         view_menu.Append(ID_CONTRAST, "Colour contrast checker\tAlt+C")
         menu_bar.Append(view_menu, "View")
 
@@ -233,6 +238,8 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_MENU, lambda event: self.show_page(2), id=ID_PAGE_COVER)
         self.Bind(wx.EVT_MENU, lambda event: self.read_cover_summary(),
                   id=ID_SUMMARY)
+        self.Bind(wx.EVT_MENU, lambda event: self.read_picture_summary(),
+                  id=ID_PICTURE_SUMMARY)
         self.Bind(wx.EVT_MENU, lambda event: self.contrast_check(),
                   id=ID_CONTRAST)
         self.Bind(wx.EVT_MENU, lambda event: self.count_pages(), id=ID_COUNT_PAGES)
@@ -581,6 +588,11 @@ class MainFrame(wx.Frame):
         self.announce("Cover summary.", interrupt=True)
         dialog.ShowModal()
         dialog.Destroy()
+
+    def read_picture_summary(self) -> None:
+        """Alt+I: what has been done to the picture on the chosen element."""
+        self.show_page(2)
+        self.cover_panel._on_read_picture(None)
 
     def contrast_check(self) -> None:
         dialog = ui_dialogs.ContrastDialog(

@@ -232,6 +232,24 @@ class CoverElement:
     rotation: int = 0              # 0, 90, 270
     visible: bool = True
 
+    # -- pictures -----------------------------------------------------------
+    # The picture itself, and what has been done to it. The numbers are the ones
+    # a person types; the picture work happens in image_ops.py.
+    image_path: str = ""
+    crop_left_pct: float = 0.0
+    crop_top_pct: float = 0.0
+    crop_w_pct: float = 100.0
+    crop_h_pct: float = 100.0
+    brightness: float = 0.0       # -100 to 100, 0 is unchanged
+    contrast: float = 0.0
+    saturation: float = 0.0
+    greyscale: bool = False
+    blur_mm: float = 0.0
+    overlay_color: Optional[dict] = None
+    overlay_pct: float = 0.0
+    bg_color: Optional[dict] = None
+    bg_tolerance: float = 0.0
+
     def zone_name(self) -> str:
         return {"front": "front cover", "back": "back cover",
                 "spine": "spine", "canvas": "whole cover"}.get(
@@ -278,6 +296,20 @@ class CoverElement:
             valign=_text(data.get("valign"), "middle"),
             rotation=int(_num(data.get("rotation"), 0)),
             visible=_bool(data.get("visible"), True),
+            image_path=_text(data.get("image_path")),
+            crop_left_pct=_num(data.get("crop_left_pct"), 0),
+            crop_top_pct=_num(data.get("crop_top_pct"), 0),
+            crop_w_pct=_num(data.get("crop_w_pct"), 100),
+            crop_h_pct=_num(data.get("crop_h_pct"), 100),
+            brightness=_num(data.get("brightness"), 0),
+            contrast=_num(data.get("contrast"), 0),
+            saturation=_num(data.get("saturation"), 0),
+            greyscale=_bool(data.get("greyscale"), False),
+            blur_mm=_num(data.get("blur_mm"), 0),
+            overlay_color=data.get("overlay_color"),
+            overlay_pct=_num(data.get("overlay_pct"), 0),
+            bg_color=data.get("bg_color"),
+            bg_tolerance=_num(data.get("bg_tolerance"), 0),
         )
 
 
