@@ -71,6 +71,12 @@ def spine_report(project: proj.Project) -> str:
     if not text:
         lines.append("Spine: no text, because the title and author are empty.")
         return "\n".join(lines)
+    if geometry.spine_mm < calc.MIN_SPINE_FOR_TEXT_MM:
+        lines.append(
+            f"Spine: {geometry.spine_mm:.1f} mm is too thin for text, so the "
+            f"title was left off. Text needs a spine of at least "
+            f"{calc.MIN_SPINE_FOR_TEXT_MM:.0f} mm.")
+        return "\n".join(lines)
     check = calc.spine_text_check(geometry.spine_mm, geometry.trim_h,
                                   cover.spine_font_pt, text)
     direction = ("reads from the top of the spine down"

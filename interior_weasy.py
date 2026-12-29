@@ -61,17 +61,15 @@ def _css(project: proj.Project) -> str:
     # chain is what keeps a mixed paragraph whole: an English word inside a
     # Marathi sentence, or Devanagari inside an English book, is caught by the
     # next family instead of printing as a blank or a box.
-    # Numbering: with front matter counted, the folios run straight through.
-    # When it is not counted, the body starts again at one, which needs a named
-    # page whose counter is reset; a counter-reset on the section itself does
-    # nothing in WeasyPrint.
-    if interior.number_front_matter:
-        page_numbering_css = ""
-    else:
-        page_numbering_css = ("@page body { counter-reset: page 1; }\n"
-                              "section.body-numbered { page: body; }")
     body_stack = fonts.stack(body_key, "Body")
     heading_stack = fonts.stack(heading_key, "Head")
+    # The body always counts from one, because the front matter either has its
+    # own roman sequence or no folio at all. A counter-reset on the section
+    # itself does nothing in WeasyPrint; a named page does the work, and it
+    # needs a selector stronger than the later .poem rule.
+    page_numbering_css = ("@page body { counter-reset: page 1; }\n"
+                          "div.body-numbered { page: body; }")
+    folio = _folio_css(interior, heading_stack, text_ink)
 
     return f"""
 {fonts.stack_css(body_key, "Body")}
@@ -81,22 +79,14 @@ def _css(project: proj.Project) -> str:
   size: {_mm(trim_w)} {_mm(trim_h)};
   margin-top: {_mm(block.top_mm)};
   margin-bottom: {_mm(block.bottom_mm)};
-  @bottom-center {{
-    content: counter(page);
-    font-family: {heading_stack};
-    font-size: 9pt;
-    color: {text_ink};
-  }}
 }}
 @page :right {{ margin-left: {_mm(block.inner_mm)}; margin-right: {_mm(block.outer_mm)}; }}
 @page :left  {{ margin-left: {_mm(block.outer_mm)}; margin-right: {_mm(block.inner_mm)}; }}
 
 {page_numbering_css}
-@page title {{ @bottom-center {{ content: none; }} }}
-@page :blank {{ @bottom-center {{ content: none; }} }}
-/* Front matter keeps the same arabic folios as the body: the contents page
-   then prints the numbers the reader will actually find on the page. */
-@page front {{ }}
+{folio}
+@page title {{ {_no_folio_css()} }}
+@page :blank {{ {_no_folio_css()} }}
 
 html {{ font-family: {body_stack}; font-size: {interior.body_size_pt:g}pt;
         line-height: {interior.leading_pt / interior.body_size_pt:.3f};
@@ -144,6 +134,47 @@ h1 {{ font-size: {interior.heading_size_pt:g}pt; }}
 .poem p {{ text-align: center; margin: 0; white-space: pre-line; }}
 .blank {{ break-before: page; }}
 """
+
+
+FOLIO_BOXES: dict[str, tuple[str, str]] = {
+    # placement: (right hand page, left hand page)
+    "bottom-center": ("bottom-center", "bottom-center"),
+    "top-center": ("top-center", "top-center"),
+    "outer-bottom": ("bottom-right", "bottom-left"),
+    "inner-bottom": ("bottom-left", "bottom-right"),
+    "outer-top": ("top-right", "top-left"),
+    "inner-top": ("top-left", "top-right"),
+    "left-bottom": ("bottom-left", "bottom-left"),
+    "right-bottom": ("bottom-right", "bottom-right"),
+}
+ALL_FOLIO_BOXES = ("top-left", "top-center", "top-right",
+                   "bottom-left", "bottom-center", "bottom-right")
+
+
+def _no_folio_css() -> str:
+    """Silence every margin box a page number could be sitting in."""
+    return " ".join(f"@{box} {{ content: none; }}" for box in ALL_FOLIO_BOXES)
+
+
+def _folio_css(interior, heading_stack: str, text_ink: str) -> str:
+    """The page number rules for the chosen placement."""
+    if not interior.show_page_numbers:
+        return ""
+    right_box, left_box = FOLIO_BOXES.get(
+        interior.page_number_placement, FOLIO_BOXES["bottom-center"])
+    style = (f"font-family: {heading_stack}; font-size: 9pt; color: {text_ink};")
+
+    def rule(box: str, content: str) -> str:
+        return f"@{box} {{ content: {content}; {style} }}"
+
+    parts = [f"@page :right {{ {rule(right_box, 'counter(page)')} }}",
+             f"@page :left {{ {rule(left_box, 'counter(page)')} }}"]
+    if interior.number_front_matter:
+        # Front matter has its own small roman sequence, as the switch says.
+        parts.append("@page front { counter-increment: frontpage; "
+                     + rule("bottom-center", "counter(frontpage, lower-roman)")
+                     + " }")
+    return "\n".join(parts)
 
 
 def _title_page(project: proj.Project) -> str:
@@ -239,9 +270,8 @@ def build_html(project: proj.Project) -> str:
                 # at the foot of a page; when a contents page came last, the
                 # first poem then began underneath the contents list.
                 body_started = True
-                if not interior.number_front_matter:
-                    klass += " body-numbered"
-                heading = heading.replace("<h1>", '<h1 class="body-first">')
+                heading = ('<div class="body-numbered"></div>'
+                           + heading.replace("<h1>", '<h1 class="body-first">'))
             parts.append(
                 f'<section class="{klass.strip()}" id="{anchor(index)}">'
                 f"{heading}{content}</section>")

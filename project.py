@@ -35,6 +35,22 @@ SECTION_LABELS: dict[str, str] = {
     "blank": "Blank page",
 }
 
+# Where the page number sits. "outer" and "inner" mirror themselves on left
+# and right hand pages; the rest sit in the same place on both.
+PAGE_NUMBER_PLACEMENTS: list[tuple[str, str]] = [
+    ("bottom-center", "Centred at the foot of the page"),
+    ("top-center", "Centred at the head of the page"),
+    ("outer-bottom", "Outer corner, at the foot"),
+    ("inner-bottom", "Inner corner, at the foot"),
+    ("outer-top", "Outer corner, at the head"),
+    ("inner-top", "Inner corner, at the head"),
+    ("left-bottom", "Left hand side, at the foot, on every page"),
+    ("right-bottom", "Right hand side, at the foot, on every page"),
+]
+PAGE_NUMBER_KEYS = [key for key, _ in PAGE_NUMBER_PLACEMENTS]
+PAGE_NUMBER_LABELS = dict(PAGE_NUMBER_PLACEMENTS)
+DEFAULT_PAGE_NUMBER_PLACEMENT = "bottom-center"
+
 SPINE_MODES = ["auto", "custom", "none"]
 SPINE_MODE_LABELS = {
     "auto": "Automatic: book title and author",
@@ -63,6 +79,12 @@ def _text(value: Any, default: str = "") -> str:
     if value is None:
         return default
     return str(value)
+
+
+def _placement(value) -> str:
+    """A page number placement from a saved project, default if unknown."""
+    text = str(value or "").strip()
+    return text if text in PAGE_NUMBER_KEYS else DEFAULT_PAGE_NUMBER_PLACEMENT
 
 
 def _bool(value: Any, default: bool) -> bool:
@@ -142,6 +164,7 @@ class InteriorSettings:
     heading_size_pt: float = 18.0
     text_color: dict = field(default_factory=lambda: col.make_color("Black"))
     show_page_numbers: bool = True
+    page_number_placement: str = DEFAULT_PAGE_NUMBER_PLACEMENT
     number_front_matter: bool = True
     chapter_starts_on_odd_page: bool = True
 
@@ -178,6 +201,7 @@ class InteriorSettings:
             heading_size_pt=_num(data.get("heading_size_pt"), base.heading_size_pt),
             text_color=data.get("text_color") or col.make_color("Black"),
             show_page_numbers=_bool(data.get("show_page_numbers"), True),
+            page_number_placement=_placement(data.get("page_number_placement")),
             number_front_matter=_bool(data.get("number_front_matter"), True),
             chapter_starts_on_odd_page=_bool(
                 data.get("chapter_starts_on_odd_page"), True),
@@ -578,8 +602,14 @@ class Project:
             return "manual override from the press"
         if self.measured_pages <= 0:
             return "not known yet: no pages counted"
-        return (f"calculated from {self.measured_pages} pages on "
-                f"{self.interior.paper_name} {self.interior.gsm} gsm")
+        paper = self.interior.paper()
+        working = calc.spine_working(self.measured_pages, self.interior.gsm,
+                                     paper.bulk)
+        return (f"worked out from {working['pages']} pages: "
+                f"{working['sheets']} sheets of {self.interior.paper_name} at "
+                f"{self.interior.gsm} gsm, each {working['caliper_mm']:.3f} mm "
+                f"thick, which is {working['boards_mm']:.2f} mm of paper plus "
+                f"{working['glue_mm']:.1f} mm for the glue")
 
     def geometry(self) -> calc.CoverGeometry:
         width, height = self.trim_mm()
@@ -597,8 +627,26 @@ class Project:
         return self.details.title.strip() or "Untitled book"
 
     def suggested_stem(self) -> str:
-        stem = self.book_title().replace("/", "-").replace("\\", "-")
-        return stem[:60] or "book"
+        """A file name Windows will accept, made from the book title.
+
+        A title may carry a colon, a question mark or a slash; those are not
+        allowed in a Windows file name, so they become dashes. Reserved device
+        names and trailing dots or spaces are avoided too.
+        """
+        title = self.book_title()
+        for bad in '\\/:*?"<>|':
+            title = title.replace(bad, "-")
+        title = "".join(ch for ch in title if ord(ch) >= 32)
+        stem = " ".join(title.split()).strip(" .")[:60].strip(" .")
+        if not stem:
+            return "book"
+        if stem.upper() in {"CON", "PRN", "AUX", "NUL"} or (
+                stem.upper()[:4] in {"COM1", "COM2", "COM3", "COM4", "COM5",
+                                     "COM6", "COM7", "COM8", "COM9", "LPT1",
+                                     "LPT2", "LPT3", "LPT4", "LPT5", "LPT6",
+                                     "LPT7", "LPT8", "LPT9"}):
+            stem += " book"
+        return stem
 
 
 # ---------------------------------------------------------------------------

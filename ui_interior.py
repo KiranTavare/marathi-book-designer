@@ -78,12 +78,13 @@ class InteriorPanel(ScrolledPanel):
         grid.Add(self.paper, 1, wx.EXPAND)
         self.paper.Bind(wx.EVT_CHOICE, self._on_paper)
 
-        self.gsm = wx.Choice(self, choices=[str(g) for g in calc.GSM_CHOICES])
+        self.gsm = wx.SpinCtrl(self, min=calc.GSM_MIN, max=calc.GSM_MAX,
+                               initial=80)
         self.gsm.SetName("Paper weight in gsm")
         grid.Add(wx.StaticText(self, label="Paper weight, gsm"), 0,
                  wx.ALIGN_CENTER_VERTICAL)
         grid.Add(self.gsm, 1, wx.EXPAND)
-        self.gsm.Bind(wx.EVT_CHOICE, self._on_gsm)
+        self.gsm.Bind(wx.EVT_SPINCTRL, self._on_gsm)
 
         box.Add(grid, 0, wx.EXPAND | wx.ALL, 6)
 
@@ -176,6 +177,16 @@ class InteriorPanel(ScrolledPanel):
         self.show_numbers.Bind(wx.EVT_CHECKBOX, self._on_switches)
         box.Add(self.show_numbers, 0, wx.ALL, 6)
 
+        place_row = wx.BoxSizer(wx.HORIZONTAL)
+        place_row.Add(wx.StaticText(self, label="Where the page number sits"), 0,
+                      wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        self.number_place = wx.Choice(
+            self, choices=[label for _, label in proj.PAGE_NUMBER_PLACEMENTS])
+        self.number_place.SetName("Where the page number sits")
+        self.number_place.Bind(wx.EVT_CHOICE, self._on_placement)
+        place_row.Add(self.number_place, 1, wx.EXPAND)
+        box.Add(place_row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
+
         self.front_numbers = wx.CheckBox(
             self, label="Number the front matter in roman numerals")
         self.front_numbers.Bind(wx.EVT_CHECKBOX, self._on_switches)
@@ -239,9 +250,7 @@ class InteriorPanel(ScrolledPanel):
             self.paper.SetSelection(calc.PAPER_ORDER.index(interior.paper_name))
         else:
             self.paper.SetSelection(0)
-        gsm_values = [str(g) for g in calc.GSM_CHOICES]
-        self.gsm.SetSelection(gsm_values.index(str(interior.gsm))
-                              if str(interior.gsm) in gsm_values else 2)
+        self.gsm.SetValue(int(interior.gsm))
         for name, spin in self.margins.items():
             spin.SetValue(getattr(interior, name))
         self.body_font.set_key(interior.body_font)
@@ -251,6 +260,10 @@ class InteriorPanel(ScrolledPanel):
         self.heading_size.SetValue(interior.heading_size_pt)
         self.text_colour.set_colour(interior.text_color)
         self.show_numbers.SetValue(interior.show_page_numbers)
+        self.number_place.SetSelection(
+            proj.PAGE_NUMBER_KEYS.index(interior.page_number_placement)
+            if interior.page_number_placement in proj.PAGE_NUMBER_KEYS else 0)
+        self.number_place.Enable(interior.show_page_numbers)
         self.front_numbers.SetValue(interior.number_front_matter)
         self.odd_start.SetValue(interior.chapter_starts_on_odd_page)
         self._update_custom_enabled()
@@ -294,6 +307,7 @@ class InteriorPanel(ScrolledPanel):
         width, height = interior.trim_mm()
         self.frame.mark_dirty()
         self.refresh_numbers()
+        self.frame.refresh_cover()
         self.frame.announce(f"Trim size {interior.trim_name}: "
                             f"{width:.0f} by {height:.0f} millimetres.")
 
@@ -305,6 +319,7 @@ class InteriorPanel(ScrolledPanel):
         self.trim.SetStringSelection("Custom")
         self.frame.mark_dirty()
         self.refresh_numbers()
+        self.frame.refresh_cover()
         self.frame.announce(f"Custom trim size {interior.custom_width_mm:.1f} "
                             f"by {interior.custom_height_mm:.1f} millimetres.")
 
@@ -314,13 +329,16 @@ class InteriorPanel(ScrolledPanel):
         self.frame.mark_dirty()
         self.refresh_numbers()
         paper = interior.paper()
-        self.frame.announce(f"Paper {paper.name}. {paper.note}")
+        self.frame.refresh_cover()
+        self.frame.announce(f"Paper {paper.name}. {paper.note} Spine "
+                            f"{self.frame.project.spine_mm():.2f} millimetres.")
 
     def _on_gsm(self, event) -> None:
         interior = self.frame.project.interior
-        interior.gsm = int(self.gsm.GetStringSelection())
+        interior.gsm = int(self.gsm.GetValue())
         self.frame.mark_dirty()
         self.refresh_numbers()
+        self.frame.refresh_cover()
         self.frame.announce(f"Paper weight {interior.gsm} gsm. Spine "
                             f"{self.frame.project.spine_mm():.2f} millimetres.")
 
@@ -356,13 +374,29 @@ class InteriorPanel(ScrolledPanel):
         self.frame.mark_dirty()
         self.frame.announce("Text colour " + col.describe(colour))
 
+    def _on_placement(self, event) -> None:
+        interior = self.frame.project.interior
+        index = self.number_place.GetSelection()
+        if 0 <= index < len(proj.PAGE_NUMBER_KEYS):
+            interior.page_number_placement = proj.PAGE_NUMBER_KEYS[index]
+        self.frame.mark_dirty()
+        self.frame.announce(
+            "Page number " + proj.PAGE_NUMBER_LABELS.get(
+                interior.page_number_placement, "").lower() + ".")
+
     def _on_switches(self, event) -> None:
         interior = self.frame.project.interior
         interior.show_page_numbers = self.show_numbers.GetValue()
         interior.number_front_matter = self.front_numbers.GetValue()
         interior.chapter_starts_on_odd_page = self.odd_start.GetValue()
+        self.number_place.Enable(interior.show_page_numbers)
         self.frame.mark_dirty()
-        self.frame.announce("Page numbering settings updated.")
+        if interior.show_page_numbers:
+            self.frame.announce(
+                "Page numbers on, " + proj.PAGE_NUMBER_LABELS.get(
+                    interior.page_number_placement, "").lower() + ".")
+        else:
+            self.frame.announce("Page numbers off.")
 
     # --------------------------------------------------------------- sections
     def _selected_section(self) -> int:

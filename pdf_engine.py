@@ -164,10 +164,17 @@ def _cover_warnings(project: proj.Project) -> list[str]:
             author = project.details.author.strip()
         text = "   ".join(part for part in (title, author) if part)
         if text:
-            check = calc.spine_text_check(geometry.spine_mm, geometry.trim_h,
-                                          cover.spine_font_pt, text)
-            if not check["ok"]:
-                warnings.append(check["message"])
+            if geometry.spine_mm < calc.MIN_SPINE_FOR_TEXT_MM:
+                warnings.append(
+                    f"The spine is {geometry.spine_mm:.1f} mm, which is too "
+                    f"thin for text, so the title and author were left off the "
+                    f"spine. Text needs at least "
+                    f"{calc.MIN_SPINE_FOR_TEXT_MM:.0f} mm.")
+            else:
+                check = calc.spine_text_check(geometry.spine_mm, geometry.trim_h,
+                                              cover.spine_font_pt, text)
+                if not check["ok"]:
+                    warnings.append(check["message"])
     if cover.show_barcode:
         warnings.append(
             "The barcode on the back cover is a placeholder box, not a real "
@@ -204,7 +211,6 @@ def export_interior(project: proj.Project, path: str | Path,
     result = InteriorResult(path=Path(path), pages=pages)
     result.sections_skipped = [section.label() for section in project.sections
                                if section.is_empty()]
-    check = check_pdf(path)
     check = check_pdf(path, pages, info["width_mm"], info["height_mm"])
     result.warnings.extend(check.problems)
     return result, check

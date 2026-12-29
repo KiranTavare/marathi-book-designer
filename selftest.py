@@ -155,6 +155,16 @@ def run(folder: str | Path = ".", quiet: bool = False) -> int:
 
     problems.extend(font_report(say))
 
+    # The whole machinery, worked hard: library, project file, both exporters,
+    # pictures, layers, brush, fonts, summary and page numbers.
+    import exercise
+    exercise.PROBLEMS.clear()
+    exercise.LINES.clear()
+    if exercise.run(folder) != 0:
+        problems.extend("exercise: " + line for line in exercise.PROBLEMS)
+    for line in exercise.LINES:
+        say(line)
+
     if problems:
         say("FAIL: " + "; ".join(problems))
         _write_result(folder, lines, ok=False)

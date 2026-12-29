@@ -1,0 +1,12 @@
+PASS
+
+library: create, list, rename and delete all behave
+project file: every setting survives a save and reopen
+exports: interior 13 pages, 13 CMYK operations; cover 303.3 by 216.0 mm, 17 CMYK operations
+pictures: crop, brightness, contrast and background removal produce a print-ready file
+layers: the list order decides what covers what
+brush: 98 marks drawn, undo leaves 73
+fonts: all 10 families are used by both exporters
+summary: the cover can be read out, spine included
+page numbers: all 8 placements wired, and the switch really turns them off
+edges: empty books, empty covers, a missing picture, an awkward title and an older project file all behave

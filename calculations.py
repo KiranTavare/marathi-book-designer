@@ -76,6 +76,8 @@ PAPERS: dict[str, Paper] = {
 PAPER_ORDER: list[str] = list(PAPERS.keys())
 
 GSM_CHOICES: list[int] = [60, 70, 80, 100, 130, 170]
+GSM_MIN = 60
+GSM_MAX = 170
 
 GLUE_ALLOWANCE_MM = 0.5
 MIN_SPINE_FOR_TEXT_MM = 6.0
@@ -92,6 +94,24 @@ def sheets_for_pages(pages: int) -> int:
 def caliper_mm(gsm: float, bulk: float) -> float:
     """Thickness of a single sheet of paper in millimetres."""
     return float(gsm) * float(bulk) / 1000.0
+
+
+def spine_working(pages: int, gsm: float, bulk: float,
+                  glue_mm: float = GLUE_ALLOWANCE_MM) -> dict:
+    """The spine sum, spelled out, so the number can be checked by hand."""
+    sheets = sheets_for_pages(pages)
+    caliper = caliper_mm(gsm, bulk)
+    boards = round(sheets * caliper, 2)
+    return {
+        "pages": pages,
+        "sheets": sheets,
+        "gsm": gsm,
+        "bulk": bulk,
+        "caliper_mm": round(caliper, 4),
+        "boards_mm": boards,
+        "glue_mm": glue_mm,
+        "spine_mm": round(boards + glue_mm, 2) if pages > 0 else 0.0,
+    }
 
 
 def spine_width_mm(pages: int, gsm: float, bulk: float,
@@ -311,9 +331,10 @@ def spine_text_check(spine_mm: float, trim_h: float, font_pt: float,
     if spine_mm < MIN_SPINE_FOR_TEXT_MM:
         result["ok"] = False
         result["message"] = (
-            f"The spine is {spine_mm:.1f} mm. Below "
-            f"{MIN_SPINE_FOR_TEXT_MM:.0f} mm, spine text will not print "
-            "cleanly. Leave the spine blank or thicken the book.")
+            f"The spine is {spine_mm:.1f} mm, which is under the "
+            f"{MIN_SPINE_FOR_TEXT_MM:.0f} mm needed for text, so the title "
+            "and author are left off the spine. Thicken the book, or choose a "
+            "thicker paper, if the spine must carry them.")
     elif estimated_mm > available_mm:
         result["ok"] = False
         result["message"] = (

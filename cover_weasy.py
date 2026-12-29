@@ -171,6 +171,10 @@ def _spine_html(project: proj.Project, geometry: calc.CoverGeometry) -> str:
     cover = project.cover
     if cover.spine_mode == "none" or geometry.spine_mm <= 0:
         return ""
+    # Below this width the text cannot sit on the spine without spilling onto
+    # the covers, so nothing is drawn there at all. The app says why instead.
+    if geometry.spine_mm < calc.MIN_SPINE_FOR_TEXT_MM:
+        return ""
     if cover.spine_mode == "custom":
         title = cover.spine_title.strip()
         author = cover.spine_author.strip()
@@ -291,11 +295,14 @@ def render(project: proj.Project, out_path: str | Path,
     report = report or (lambda message: None)
     geometry = project.geometry()
     report(f"Drawing a {geometry.total_w:.1f} by {geometry.total_h:.1f} mm wrap")
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     HTML(string=build_cover_html(project)).write_pdf(str(out_path))
 
     guides = None
     if guides_path and project.cover.export_guides:
         guides = Path(guides_path)
+        guides.parent.mkdir(parents=True, exist_ok=True)
         HTML(string=build_guides_html(project)).write_pdf(str(guides))
     return {
         "width_mm": geometry.total_w,
