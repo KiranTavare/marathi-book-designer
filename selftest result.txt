@@ -4,7 +4,7 @@ Laying out the interior with WeasyPrint
 Interior written: 97 pages
 Drawing a 308.4 by 216.0 mm wrap
 Interior: 97 pages, 148.0 by 210.0 mm, CMYK operations 145, RGB operations 0
-Cover: 308.4 by 216.0 mm, spine 6.38 mm, CMYK operations 11, RGB operations 0
+Cover: 308.4 by 216.0 mm, spine 6.38 mm, CMYK operations 12, RGB operations 0
 note: The barcode on the back cover is a placeholder box, not a real barcode. The ISBN barcode has to be generated and pasted in before the cover goes to press.
 font: Noto Serif Devanagari regular NotoSerifDevanagari-Regular.ttf, 272 characters, all probe glyphs present
 font: Noto Serif Devanagari bold NotoSerifDevanagari-Bold.ttf, 272 characters, all probe glyphs present
@@ -29,7 +29,7 @@ font: Source Serif bold SourceSerif-Bold.ttf, 918 characters, all probe glyphs p
 font: 8 SIL Open Font License files beside the fonts (ebgaramond-OFL.txt, kalam-OFL.txt, lora-OFL.txt, mukta-OFL.txt, rozhaone-OFL.txt, sourceserif4-OFL.txt, tirodevanagarimarathi-OFL.txt, yatraone-OFL.txt)
 library: create, list, rename and delete all behave
 project file: every setting survives a save and reopen
-exports: interior 13 pages, 13 CMYK operations; cover 303.3 by 216.0 mm, 16 CMYK operations
+exports: interior 13 pages, 13 CMYK operations; cover 303.3 by 216.0 mm, 17 CMYK operations
 pictures: crop, brightness, contrast and background removal produce a print-ready file
 pictures: a picture's edges can be faded into the cover's own colour
 layers: the list order decides what covers what

@@ -84,13 +84,16 @@ def _element_html(element: proj.CoverElement, geometry: calc.CoverGeometry,
         # into the PDF is exactly what the press gets, with no RGB anywhere.
         path = image_ops.processed_path(element, page_colour)
         if path is not None:
-            # No placeholder grey behind a real picture: a fraction of a
-            # millimetre of it can show at the edge, and it would print.
-            style.insert(0, "background: transparent")
-            return (f'<div class="picture" style="{"; ".join(style)}">'
-                    f'<img src="{path.resolve().as_uri()}" '
-                    'style="width: 100%; height: 100%; object-fit: fill;">'
-                    '</div>')
+            # The picture goes in as the image itself, with no box around it.
+            # A wrapper box is drawn by the PDF as its own group, and a group
+            # changes the colour of every pixel in it by a level or two, which
+            # leaves a faint rectangle where the picture's ground is meant to
+            # be the same ink as the page. Without the box the picture's ink is
+            # the page's ink, exactly, so a faded edge leaves no seam at all.
+            style.insert(0, "position: absolute")
+            style.append("object-fit: fill")
+            return (f'<img class="picture-img" src="{path.resolve().as_uri()}" '
+                    f'style="{"; ".join(style)}">')
         return (f'<div class="picture" style="{"; ".join(style)}">'
                 "PICTURE GOES HERE</div>")
     if not element.text.strip():
@@ -244,15 +247,26 @@ def build_cover_html(project: proj.Project) -> str:
     body = "".join(_element_html(element, geometry, page_colour)
                    for element in project.cover.elements)
     body += _strokes_html(project, geometry)
+    # The page is the trim size, and the bleed is declared to the PDF: that
+    # grows the media box past the trim and records the trim box, so a printer
+    # is told where the book is cut. The body is then shifted out by the bleed,
+    # so every element keeps its place in the bleed-wide coordinate system the
+    # app works in, and the background runs to the edge of the bleed.
+    bleed = geometry.bleed_mm
+    trim_w = geometry.total_w - 2 * bleed
+    trim_h = geometry.total_h - 2 * bleed
     css = f"""
 {_fonts_css(project)}
-@page {{ size: {_mm(geometry.total_w)} {_mm(geometry.total_h)}; margin: 0; }}
+@page {{ size: {_mm(trim_w)} {_mm(trim_h)}; margin: 0; bleed: {_mm(bleed)};
+        background: {_cmyk(project.cover.background)}; }}
 html, body {{ margin: 0; padding: 0; }}
-body {{ position: relative; width: {_mm(geometry.total_w)};
+body {{ position: relative; left: {_mm(-bleed)}; top: {_mm(-bleed)};
+        width: {_mm(geometry.total_w)};
         height: {_mm(geometry.total_h)};
         font-family: {fonts.stack(getattr(project.cover, "font_family", fonts.DEFAULT_COVER), "Cover")};
         background: {_cmyk(project.cover.background)}; }}
 .panel {{ position: absolute; }}
+.picture-img {{ display: block; }}
 .picture {{ position: absolute; background: {_cmyk(col.make_color("Light Grey"))};
             color: {_cmyk(col.make_color("Dark Grey"))}; font-size: 9pt;
             display: flex; align-items: center; justify-content: center;
